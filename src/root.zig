@@ -1,11 +1,17 @@
 const std = @import("std");
+const utils = @import("utils.zig");
+const body = @import("body.zig");
 
 const sqrt = std.math.sqrt;
+const Vector3 = utils.Vector3;
+const Ray = utils.Ray;
+const Sphere = body.Sphere;
+const Record = body.Sphere;
 
+// Constants
 const bg_color1: Vector3 = .init(1, 1, 1);
-const bg_color2: Vector3 = .init(0.5, 0.7, 1);
+const bg_color2: Vector3 = .init(0.4, 0.7, 1);
 const bg_center: Vector3 = .init(0, 0, -1);
-const sphere_color: Vector3 = .init(1, 0, 0);
 
 const sphere_center: Vector3 = .init(0, 0, -1); // Here was the bug. Was supposed to be -1 not 1
 const sphere_radius: f32 = 0.5;
@@ -14,162 +20,11 @@ const max_float = 3.0;
 
 var body_array: [2]Sphere = undefined;
 
-const Vector3 = struct {
-	x: f32,
-	y: f32,
-	z: f32,
-
-	pub fn init(x: f32, y: f32, z: f32) Vector3 {
-		return .{
-			.x = x,
-			.y = y,
-			.z = z
-		};
-	}
-
-	pub fn magnitude(self: Vector3) f32 {
-		return std.math.sqrt(
-			self.x*self.x +
-			self.y*self.y +
-			self.z*self.z // HERE was the b u g
-		);
-	}
-
-	pub fn normalized(v: Vector3) Vector3 {
-		const len = v.magnitude();
-		return .{
-			.x = v.x / len,
-			.y = v.y / len,
-			.z = v.z / len
-		};
-	}
-
-	pub fn add(v1: Vector3, v2: Vector3) Vector3 {
-		return .{
-			.x = v1.x + v2.x,
-			.y = v1.y + v2.y,
-			.z = v1.z + v2.z,
-		};
-	}
-
-	pub fn subtract(v1: Vector3, v2: Vector3) Vector3 {
-		return .{
-			.x = v1.x - v2.x,
-			.y = v1.y - v2.y,
-			.z = v1.z - v2.z,
-		};
-	}
-
-	pub fn scale(v: Vector3, s: f32) Vector3 {
-		return .{
-			.x = v.x * s,
-			.y = v.y * s,
-			.z = v.z * s
-		};
-	}
-
-	pub fn dot(v1: Vector3, v2: Vector3) f32 {
-		return v1.x*v2.x + v1.y*v2.y + v1.z*v2.z;
-	}
-};
-
-const Ray = struct {
-	origin: Vector3,
-	direction: Vector3,
-
-	pub fn init(origin: Vector3, direction: Vector3) Ray {
-		return .{
-			.origin = origin,
-			.direction = direction
-		};
-	}
-	pub fn pointAtLength(self: Ray, length: f32) Vector3 {
-		return Vector3.add(self.origin, Vector3.scale(self.direction, length));
-	}
-};
-
-const Record = struct {
-	hit_point: Vector3,
-	normal: Vector3,
-	time: f32,
-
-	pub fn init(hit_point: Vector3, normal: Vector3, time: f32) Record {
-		return .{
-			.hit_point = hit_point,
-			.normal = normal,
-			.time = time
-		};
-	}
-};
-
-const Body = struct {
-	// Polymorphic function, to implement later
-	// pub fn hit(record: *Record, ray: Ray, t_min: f32, t_max: f32) bool {
-
-	// }
-};
-
-const Sphere = struct {
-	center: Vector3,
-	radius: f32,
-
-	pub fn init(center: Vector3, radius: f32) Sphere {
-		return .{
-			.center = center,
-			.radius = radius
-		};
-	}
-
-	fn hit(self: *const Sphere, ray: Ray, t_min: f32, t_max: f32) ?Record {
-		// (x - xc)^2 +(y - yc)^2 + (z - zc)^2 = R^2 = dot((p - C), (p - C))
-		const distance: Vector3 = .subtract(ray.origin, self.center);
-
-		// Coefficients of a quadratic equation
-		const a = Vector3.dot(ray.direction, ray.direction);
-		const b = 2*Vector3.dot(distance, ray.direction);
-		const c = Vector3.dot(distance, distance) - self.radius*self.radius;
-		const discriminant = b*b - 4*a*c;
-
-		var hit_try = (-b - sqrt(discriminant)) / (2*a);
-		if (t_min < hit_try and hit_try < t_max) {
-			const t = hit_try;
-			const p = ray.pointAtLength(hit_try);
-			const normal: Vector3 = .scale(.subtract(p, self.center), 1/self.radius);
-			return Record.init(p, normal, t);
-		}
-		hit_try = (-b + sqrt(discriminant)) / (2*a);
-		if (t_min < hit_try and hit_try < t_max) {
-			const t = hit_try;
-			const p = ray.pointAtLength(hit_try);
-			const normal: Vector3 = .scale(.subtract(p, self.center), 1/self.radius);
-			return Record.init(p, normal, t);
-		}
-		return null;
-	}
-};
-
 fn initSpheres() []Sphere {
 	var bodies: [1024]Sphere = undefined;
-	bodies[0] = Sphere.init(sphere_center, sphere_radius);
-	bodies[1] = .init(
-		.init(0, -100.5, -1),
-		100
-	);
+	bodies[0] = Sphere.init(.init(0, 0, -1), 0.5);
+	bodies[1] = Sphere.init(.init(0, -100, -1), 100);
 	return bodies[0..1];
-}
-
-fn checkSphereHit(ray: Ray, center: Vector3, radius: f32, ) ?f32 {
-	// (x - xc)^2 +(y - yc)^2 + (z - zc)^2 = R^2 = dot((p - C), (p - C))
-	const distance: Vector3 = .subtract(ray.origin, center);
-
-	// Coefficients of a quadratic equation
-	const a = Vector3.dot(ray.direction, ray.direction);
-	const b = 2*Vector3.dot(distance, ray.direction);
-	const c = Vector3.dot(distance, distance) - radius*radius;
-	const discriminant = b*b - 4*a*c;
-
-	return if (discriminant < 0) null
-		else (-b - sqrt(discriminant)) / (2*a);
 }
 
 fn lerp(color1: Vector3, color2: Vector3, t: f32) Vector3 {
