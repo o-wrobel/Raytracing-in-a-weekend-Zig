@@ -7,6 +7,7 @@ const Vector3 = utils.Vector3;
 const Ray = utils.Ray;
 const Sphere = body.Sphere;
 const Record = body.Record;
+const BodyList = body.BodyList;
 
 // Constants
 const bg_color1: Vector3 = .init(1, 1, 1);
@@ -15,26 +16,6 @@ const bg_center: Vector3 = .init(0, 0, -1);
 
 const max_float = 3.0;
 const sphere_amount = 3;
-
-fn hitBodies(list: []Sphere, ray: Ray, t_min: f32, t_max: f32) ?Record {
-	var has_been_hit = false;
-	var current_record: Record = undefined;
-	for (list) |sphere| {
-		if (sphere.hit(ray, t_min, t_max)) |record| {
-			has_been_hit = true;
-			current_record = record;
-		}
-	}
-	return if (has_been_hit) current_record else null;
-}
-
-fn initSpheres(comptime amount: u32) [amount]Sphere {
-	var bodies: [amount]Sphere = undefined;
-	bodies[0] = Sphere.init(.init(0, -100, -1), 100);
-	bodies[1] = Sphere.init(.init(0, 0, -1), 0.5);
-	bodies[2] = Sphere.init(.init(1, 0.3, -1), 0.2);
-	return bodies;
-}
 
 fn lerp(color1: Vector3, color2: Vector3, t: f32) Vector3 {
 	// Linear interpolation (LERP) between two given colors
@@ -46,9 +27,8 @@ fn lerp(color1: Vector3, color2: Vector3, t: f32) Vector3 {
 	);
 }
 
-fn color(ray: Ray, bodies: []Sphere) Vector3 {
-	// const sphere = bodies[0];
-	if (hitBodies(bodies, ray, 0.0, max_float)) |record| {
+fn color(ray: Ray, bodies: BodyList) Vector3 {
+	if (bodies.hit(ray, 0.0, max_float)) |record| {
 		return .scale(
 			.init(record.normal.x + 1, record.normal.y + 1, record.normal.z + 1),
 			0.5
@@ -59,7 +39,6 @@ fn color(ray: Ray, bodies: []Sphere) Vector3 {
 		const t = (normalized_direction.y + 1.0) / 2; // y normalized to (0; 1)
 		return lerp(bg_color1, bg_color2, t);
 	}
-
 }
 
 pub fn printPPM(comptime resolution_x: u32, comptime resolution_y: u32) !void {
@@ -76,9 +55,7 @@ pub fn printPPM(comptime resolution_x: u32, comptime resolution_y: u32) !void {
 	const vertical: Vector3 = .init(0, 2, 0);
 	const origin: Vector3 = .init(0, 0, 0);
 
-	// Initialize Spheres
-	var body_array: [sphere_amount]Sphere = undefined;
-	body_array = initSpheres(sphere_amount);
+	const body_array: BodyList = .init(sphere_amount);
 
 	for (0..resolution_y) |j| {
 		for (0..resolution_x) |i| {
@@ -95,7 +72,7 @@ pub fn printPPM(comptime resolution_x: u32, comptime resolution_y: u32) !void {
 				)
 			);
 
-			const col = color(ray, body_array[0..]);
+			const col = color(ray, body_array);
 			const ir: i32 = @intFromFloat(255.999 * col.x);
 			const ig: i32 = @intFromFloat(255.999 * col.y);
 			const ib: i32 = @intFromFloat(255.999 * col.z);
