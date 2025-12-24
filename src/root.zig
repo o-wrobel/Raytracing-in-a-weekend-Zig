@@ -6,25 +6,34 @@ const sqrt = std.math.sqrt;
 const Vector3 = utils.Vector3;
 const Ray = utils.Ray;
 const Sphere = body.Sphere;
-const Record = body.Sphere;
+const Record = body.Record;
 
 // Constants
 const bg_color1: Vector3 = .init(1, 1, 1);
 const bg_color2: Vector3 = .init(0.4, 0.7, 1);
 const bg_center: Vector3 = .init(0, 0, -1);
 
-const sphere_center: Vector3 = .init(0, 0, -1); // Here was the bug. Was supposed to be -1 not 1
-const sphere_radius: f32 = 0.5;
-
 const max_float = 3.0;
+const sphere_amount = 3;
 
-var body_array: [2]Sphere = undefined;
+fn hitBodies(list: []Sphere, ray: Ray, t_min: f32, t_max: f32) ?Record {
+	var has_been_hit = false;
+	var current_record: Record = undefined;
+	for (list) |sphere| {
+		if (sphere.hit(ray, t_min, t_max)) |record| {
+			has_been_hit = true;
+			current_record = record;
+		}
+	}
+	return if (has_been_hit) current_record else null;
+}
 
-fn initSpheres() []Sphere {
-	var bodies: [1024]Sphere = undefined;
-	bodies[0] = Sphere.init(.init(0, 0, -1), 0.5);
-	bodies[1] = Sphere.init(.init(0, -100, -1), 100);
-	return bodies[0..1];
+fn initSpheres(comptime amount: u32) [amount]Sphere {
+	var bodies: [amount]Sphere = undefined;
+	bodies[0] = Sphere.init(.init(0, -100, -1), 100);
+	bodies[1] = Sphere.init(.init(0, 0, -1), 0.5);
+	bodies[2] = Sphere.init(.init(1, 0.3, -1), 0.2);
+	return bodies;
 }
 
 fn lerp(color1: Vector3, color2: Vector3, t: f32) Vector3 {
@@ -38,9 +47,8 @@ fn lerp(color1: Vector3, color2: Vector3, t: f32) Vector3 {
 }
 
 fn color(ray: Ray, bodies: []Sphere) Vector3 {
-	const sphere = bodies[0];
-	if (sphere.hit(ray, 0, max_float)) |record| {
-		// Sphere
+	// const sphere = bodies[0];
+	if (hitBodies(bodies, ray, 0.0, max_float)) |record| {
 		return .scale(
 			.init(record.normal.x + 1, record.normal.y + 1, record.normal.z + 1),
 			0.5
@@ -67,9 +75,10 @@ pub fn printPPM(comptime resolution_x: u32, comptime resolution_y: u32) !void {
 	const horizontal: Vector3 = .init(4, 0, 0);
 	const vertical: Vector3 = .init(0, 2, 0);
 	const origin: Vector3 = .init(0, 0, 0);
+
 	// Initialize Spheres
-	// body_array[0] = (sphere_center, sphere_radius);
-	body_array[0] = initSpheres()[0];
+	var body_array: [sphere_amount]Sphere = undefined;
+	body_array = initSpheres(sphere_amount);
 
 	for (0..resolution_y) |j| {
 		for (0..resolution_x) |i| {
