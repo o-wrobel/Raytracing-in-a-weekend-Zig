@@ -15,7 +15,6 @@ const bg_color2: Vector3 = .init(0.4, 0.7, 1);
 const bg_center: Vector3 = .init(0, 0, -1);
 
 const max_float = 3.0;
-const sphere_amount = 3;
 
 fn lerp(color1: Vector3, color2: Vector3, t: f32) Vector3 {
 	// Linear interpolation (LERP) between two given colors
@@ -55,7 +54,7 @@ pub fn printPPM(comptime resolution_x: u32, comptime resolution_y: u32) !void {
 	const vertical: Vector3 = .init(0, 2, 0);
 	const origin: Vector3 = .init(0, 0, 0);
 
-	const body_array: BodyList = .init(sphere_amount);
+	const body_array: BodyList = .init();
 
 	for (0..resolution_y) |j| {
 		for (0..resolution_x) |i| {
