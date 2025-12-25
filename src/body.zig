@@ -5,7 +5,7 @@ const sqrt = std.math.sqrt;
 const Vector3 = utils.Vector3;
 const Ray = utils.Ray;
 
-const sphere_amount = 2;
+const sphere_amount = 3;
 
 pub const Record = struct {
 	hit_point: Vector3,
@@ -87,8 +87,8 @@ pub const BodyList = struct {
 	pub fn init() BodyList {
 		var bodies: [sphere_amount]Sphere = undefined;
 		bodies[0] = Sphere.init(.init(0, 0, -1), 0.5);
-		bodies[1] = Sphere.init(.init(0, -100.5, -1), 100);
-		// bodies[2] = Sphere.init(.init(0.3, 0.3, -1), 0.2);
+		bodies[1] = Sphere.init(.init(0, -10.5, -1), 10);
+		bodies[2] = Sphere.init(.init(1, 0.7, -4), 2);
 		return .{
 			.items = bodies
 		};

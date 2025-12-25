@@ -16,6 +16,37 @@ const bg_center: Vector3 = .init(0, 0, -1);
 
 const max_float = 3.0;
 
+const Camera = struct {
+	origin: Vector3,
+	lower_left_corner: Vector3,
+	horizontal: Vector3,
+	vertical: Vector3,
+
+	pub fn init() Camera {
+		return .{
+			.origin = .init(0, 0, 0),
+			.lower_left_corner = .init(-2, -1, -1),
+			.horizontal = .init(4, 0, 0),
+			.vertical = .init(0, 2, 0)
+		};
+	}
+
+	pub fn getRay(self: *const Camera, u: f32, v: f32) Ray {
+		const temp1: Vector3 = .scale(self.horizontal, u);
+		const temp2: Vector3 = .scale(self.vertical, v);
+
+		return Ray.init(
+			self.origin,
+			.subtract(
+				.add(
+					.add(temp1, temp2), self.lower_left_corner
+				),
+				self.origin
+			)
+		);
+	}
+};
+
 fn lerp(color1: Vector3, color2: Vector3, t: f32) Vector3 {
 	// Linear interpolation (LERP) between two given colors
 	// A lerp is always of the form:
@@ -49,10 +80,7 @@ pub fn printPPM(comptime resolution_x: u32, comptime resolution_y: u32) !void {
 	try file_writer.interface.print("P3\n{} {}\n255\n", .{resolution_x, resolution_y});
 	try file_writer.interface.flush();
 
-	const lower_left: Vector3 = .init(-2, -1.0, -1.0);
-	const horizontal: Vector3 = .init(4, 0, 0);
-	const vertical: Vector3 = .init(0, 2, 0);
-	const origin: Vector3 = .init(0, 0, 0);
+	const camera: Camera = .init();
 
 	const body_array: BodyList = .init();
 
@@ -63,14 +91,7 @@ pub fn printPPM(comptime resolution_x: u32, comptime resolution_y: u32) !void {
 			const u: f32 = @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(resolution_x));
 			const v: f32 = @as(f32, @floatFromInt(rel_j)) / @as(f32, @floatFromInt(resolution_y));
 
-			const ray: Ray = .init(
-				origin,
-				Vector3.add(
-					lower_left,
-					.add(.scale(horizontal, u), .scale(vertical, v))
-				)
-			);
-
+			const ray = camera.getRay(u, v);
 			const col = color(ray, body_array);
 			const ir: i32 = @intFromFloat(255.999 * col.x);
 			const ig: i32 = @intFromFloat(255.999 * col.y);
