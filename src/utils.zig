@@ -73,3 +73,8 @@ pub const Ray = struct {
 		return Vector3.add(self.origin, Vector3.scale(self.direction, length));
 	}
 };
+
+pub fn simplify(a: u32, b: u32) [2]u32 {
+	const gcd = std.math.gcd(a , b);
+	return .{a/gcd, b/gcd};
+}
