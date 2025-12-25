@@ -16,6 +16,10 @@ const bg_center: Vector3 = .init(0, 0, -1);
 
 const max_float = 3.0;
 
+// Globals
+var my_camera: Camera = undefined;
+var my_bodies: BodyList = undefined;
+
 const Camera = struct {
 	origin: Vector3,
 	lower_left_corner: Vector3,
@@ -47,6 +51,11 @@ const Camera = struct {
 	}
 };
 
+fn init() !void {
+	my_camera = .init();
+	my_bodies = .init();
+}
+
 fn lerp(color1: Vector3, color2: Vector3, t: f32) Vector3 {
 	// Linear interpolation (LERP) between two given colors
 	// A lerp is always of the form:
@@ -57,7 +66,7 @@ fn lerp(color1: Vector3, color2: Vector3, t: f32) Vector3 {
 	);
 }
 
-fn color(ray: Ray, bodies: BodyList) Vector3 {
+fn color(ray: Ray, bodies: *const BodyList) Vector3 {
 	if (bodies.hit(ray, 0.0, max_float)) |record| {
 		return .scale(
 			.init(record.normal.x + 1, record.normal.y + 1, record.normal.z + 1),
@@ -71,35 +80,39 @@ fn color(ray: Ray, bodies: BodyList) Vector3 {
 	}
 }
 
-pub fn printPPM(comptime resolution_x: u32, comptime resolution_y: u32) !void {
-	var file = try std.fs.cwd().createFile("output_image.ppm", .{});
+fn printPixels(writer: *std.Io.Writer, nx: u32, ny: u32, body_list: *const BodyList, camera: *const Camera) !void {
+	for (0..ny) |j| {
+		for (0..nx) |i| {
+			const rel_j = ny - j;
 
-	var writer_buffer: [3 * resolution_x * resolution_y]u8 = undefined;
-	var file_writer = file.writer(&writer_buffer);
-
-	try file_writer.interface.print("P3\n{} {}\n255\n", .{resolution_x, resolution_y});
-	try file_writer.interface.flush();
-
-	const camera: Camera = .init();
-
-	const body_array: BodyList = .init();
-
-	for (0..resolution_y) |j| {
-		for (0..resolution_x) |i| {
-			const rel_j = resolution_y - j;
-
-			const u: f32 = @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(resolution_x));
-			const v: f32 = @as(f32, @floatFromInt(rel_j)) / @as(f32, @floatFromInt(resolution_y));
+			const u: f32 = @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(nx));
+			const v: f32 = @as(f32, @floatFromInt(rel_j)) / @as(f32, @floatFromInt(ny));
 
 			const ray = camera.getRay(u, v);
-			const col = color(ray, body_array);
+			const col = color(ray, body_list);
 			const ir: i32 = @intFromFloat(255.999 * col.x);
 			const ig: i32 = @intFromFloat(255.999 * col.y);
 			const ib: i32 = @intFromFloat(255.999 * col.z);
 
-			try file_writer.interface.print("{} {} {}\n", .{ir, ig, ib});
+			try writer.print("{} {} {}\n", .{ir, ig, ib});
 		}
 	}
+}
 
-	try file_writer.interface.flush();
+pub fn getBufferSize(comptime resolution_x: u32, comptime resolution_y: u32) u64 {
+	return resolution_x*resolution_y * 3 * 3;
+}
+
+pub fn writePPM(writer: *std.Io.Writer, comptime resolution_x: u32, comptime resolution_y: u32) !void {
+	try init();
+
+
+	// Print header
+	try writer.print("P3\n{} {}\n255\n", .{resolution_x, resolution_y});
+	try writer.flush();
+
+	// Print all pixels
+	try printPixels(writer, resolution_x, resolution_y, &my_bodies, &my_camera);
+
+	try writer.flush();
 }
