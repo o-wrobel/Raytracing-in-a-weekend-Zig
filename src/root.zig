@@ -100,7 +100,9 @@ fn printPixels(writer: *std.Io.Writer, nx: u32, ny: u32, body_list: *const BodyL
 }
 
 pub fn getBufferSize(comptime resolution_x: u32, comptime resolution_y: u32) u64 {
-	return resolution_x*resolution_y * 3 * 3;
+	const header_size = 9 + std.math.log10(resolution_x) + std.math.log10(resolution_y);
+	const pixel_size = 4*3;
+	return header_size + resolution_x*resolution_y * pixel_size;
 }
 
 pub fn writePPM(writer: *std.Io.Writer, comptime resolution_x: u32, comptime resolution_y: u32) !void {
