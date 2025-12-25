@@ -14,7 +14,8 @@ const bg_color1: Vector3 = .init(1, 1, 1);
 const bg_color2: Vector3 = .init(0.4, 0.7, 1);
 const bg_center: Vector3 = .init(0, 0, -1);
 
-const max_float = 3.0;
+const antialiasing_sample_count = 50; // Values over 50 seem to make no visual difference
+const max_float = 10.0;
 
 // Globals
 var my_camera: Camera = undefined;
@@ -81,15 +82,26 @@ fn color(ray: Ray, bodies: *const BodyList) Vector3 {
 }
 
 fn printPixels(writer: *std.Io.Writer, nx: u32, ny: u32, body_list: *const BodyList, camera: *const Camera) !void {
+	var seed: u64 = undefined;
+	try std.posix.getrandom(std.mem.asBytes(&seed));
+	var prng = std.Random.DefaultPrng.init(seed);
+	const random = prng.random();
+
 	for (0..ny) |j| {
 		for (0..nx) |i| {
 			const rel_j = ny - j;
+			var col: Vector3 = .init(0, 0, 0);
 
-			const u: f32 = @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(nx));
-			const v: f32 = @as(f32, @floatFromInt(rel_j)) / @as(f32, @floatFromInt(ny));
+			for (0..antialiasing_sample_count) |value| {
+				_ = value;
+				const u: f32 = (@as(f32, @floatFromInt(i)) + random.float(f32)) / @as(f32, @floatFromInt(nx));
+				const v: f32 = (@as(f32, @floatFromInt(rel_j)) + random.float(f32)) / @as(f32, @floatFromInt(ny));
 
-			const ray = camera.getRay(u, v);
-			const col = color(ray, body_list);
+				const ray = camera.getRay(u, v);
+				// col = color(ray, body_list);
+				col = .add(col, color(ray, body_list));
+			}
+			col = Vector3.scale(col, 1/@as(f32, antialiasing_sample_count));
 			const ir: i32 = @intFromFloat(255.999 * col.x);
 			const ig: i32 = @intFromFloat(255.999 * col.y);
 			const ib: i32 = @intFromFloat(255.999 * col.z);
@@ -108,6 +120,7 @@ pub fn getBufferSize(comptime resolution_x: u32, comptime resolution_y: u32) u64
 pub fn writePPM(writer: *std.Io.Writer, comptime resolution_x: u32, comptime resolution_y: u32) !void {
 	try init();
 
+	std.debug.print("Printing PPM...\n", .{});
 
 	// Print header
 	try writer.print("P3\n{} {}\n255\n", .{resolution_x, resolution_y});
@@ -117,4 +130,5 @@ pub fn writePPM(writer: *std.Io.Writer, comptime resolution_x: u32, comptime res
 	try printPixels(writer, resolution_x, resolution_y, &my_bodies, &my_camera);
 
 	try writer.flush();
+	std.debug.print("Printing finished successfully!\n", .{});
 }
