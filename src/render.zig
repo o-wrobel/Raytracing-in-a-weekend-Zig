@@ -82,9 +82,9 @@ pub const Renderer = struct {
 	}
 
 	fn colorFromRay(ray: Ray, current_depth: u32, world: *const BodyList, random: std.Random) Vector3 {
+		if (current_depth > max_depth) return .init(0, 0, 0);
 		if (world.hit(ray, 0.001, max_float)) |record| { // Ignore hits close to the intersection point
-			const direction = utils.randomOnHemisphere(record.normal, random);
-			if (current_depth > max_depth) return .init(0, 0, 0);
+			const direction: Vector3 = .add(record.normal, utils.randomUnitVector(random));
 			return .scale(
 				colorFromRay(
 					.init(record.hit_point, direction),
@@ -123,8 +123,7 @@ pub const Renderer = struct {
 				color = .scale(color, 1/@as(f32, @floatFromInt(self.aa_sample_count)));
 
 				const rgb = toRGB(color);
-				// try writer.print("{} {} {}\n", .{rgb[0], rgb[1], rgb[2]});
-				buffer[n] =rgb;
+				buffer[n] = rgb;
 				n += 1;
 			}
 		}
