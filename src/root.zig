@@ -12,6 +12,11 @@ const Sphere = body.Sphere;
 const Record = body.Record;
 const BodyList = body.BodyList;
 
+const ImageFormat = enum {
+	ppm,
+	bmp,
+};
+
 const Camera = struct {
 	center: Vector3,
 	viewport_upper_left: Vector3,
@@ -133,13 +138,13 @@ const Renderer = struct {
 	}
 };
 
-pub fn getBufferSize(comptime resolution_x: u32, comptime resolution_y: u32) u64 {
+pub fn getBufferSize(resolution_x: u32, resolution_y: u32) u64 {
 	const header_size = 9 + std.math.log10(resolution_x) + std.math.log10(resolution_y);
 	const pixel_size = 4*3;
 	return header_size + resolution_x*resolution_y * pixel_size;
 }
 
-fn writePPMFromPixelArray(writer: *std.io.Writer, pixels: PixelArray) !void {
+fn writePixelsPPM(writer: *std.io.Writer, pixels: PixelArray) !void {
 	for (pixels) |pixel| {
 		try writer.print("{} {} {}\n", .{pixel[0], pixel[1], pixel[2]});
 	}
@@ -178,18 +183,22 @@ fn writePixelsBMP(writer: *std.io.Writer, pixels: PixelArray, width: u32, height
 	}
 }
 
-pub fn renderAndWrite(writer: *std.io.Writer, comptime width: u32, comptime height: u32, format: enum {bmp, ppm}) !void {
+pub fn renderAndWrite(writer: *std.io.Writer, allocator: std.mem.Allocator, width: u32, height: u32, format: ImageFormat) !void {
 	const renderer: Renderer = .init(width, height);
 	const world: BodyList = .init();
 
 	var seed: u64 = undefined;
 	try std.posix.getrandom(std.mem.asBytes(&seed));
 
+	const pixel_count = 3 * height * width;
+	const pixel_buffer = try allocator.alloc(Color, pixel_count);
+
+	std.log.info("Rendering image...", .{});
+	try renderer.render(pixel_buffer, seed, &world);
+
 	switch (format) {
 		.bmp => {
 			const bitmap_size = 3 * height * (width + 1); // + 1 to account for padding
-			const pixel_count = 3 * height * width;
-			var pixels: [pixel_count]Color = @splat(.{0, 0, 0});
 
 			const tag: [2]u8 = .{'B', 'M'}; // "BM" tag
 			var header = [_]u32{
@@ -212,31 +221,33 @@ pub fn renderAndWrite(writer: *std.io.Writer, comptime width: u32, comptime heig
 			header[0] = @sizeOf(@TypeOf(tag)) + @sizeOf(@TypeOf(header)) + bitmap_size;
 
 			// BMP Header
-			_ = try writer.write(&tag); // "BM" tag
+			try writer.writeAll(&tag); // "BM" tag
 			for (header) |item| {
-				_ = try writer.writeInt(u32, item, .little);
+				try writer.writeInt(u32, item, .little);
 			}
-
-			// Render image to pixels
-			try renderer.render(&pixels, seed, &world);
-
-			// Pixel data
-			try writePixelsBMP(writer, &pixels, width, height);
-			try writer.flush();
+			// Write pixels
+			try writePixelsBMP(writer, pixel_buffer, width, height);
 		},
-	.ppm => {
-		std.log.info("Printing PPM...", .{});
-		try writer.print("P3\n{} {}\n255\n", .{width, height});
-		try writer.flush();
+		.ppm => {
+			std.log.info("Writing to file...", .{});
+			try writer.print("P3\n{} {}\n255\n", .{width, height});
 
-		// Print all pixels
-		var pixel_buffer: [width*height]Color = undefined;
-		try renderer.render(&pixel_buffer, seed, &world);
-		try writePPMFromPixelArray(writer, &pixel_buffer);
+			// Write pixels
+			try writePixelsPPM(writer, pixel_buffer);
+		},
+	}
+	try writer.flush();
+	std.log.info("Writing finished successfully!", .{});
+}
 
-		// Finish
-		std.log.info("Printing finished successfully!", .{});
-		try writer.flush();
-	}
-	}
+pub fn renderAndWriteTo(filename: []const u8, allocator: std.mem.Allocator, width: u32, height: u32, format: ImageFormat) !void {
+	var file = try std.fs.cwd().createFile(filename, .{});
+
+	const buffer_size = getBufferSize(width, height);
+	const buffer = try allocator.alloc(u8, buffer_size);
+	var file_writer = file.writer(buffer);
+
+	try renderAndWrite(&file_writer.interface, allocator, width, height, format);
+
+	allocator.free(buffer);
 }
