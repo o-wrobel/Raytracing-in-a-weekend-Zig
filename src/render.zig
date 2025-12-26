@@ -122,7 +122,11 @@ pub const Renderer = struct {
 				}
 				color = .scale(color, 1/@as(f32, @floatFromInt(self.aa_sample_count)));
 
-				const rgb = toRGB(color);
+				const r = linearToGamma(color.x);
+				const g = linearToGamma(color.y);
+				const b = linearToGamma(color.z);
+
+				const rgb = toRGB(.init(r, g, b));
 				buffer[n] = rgb;
 				n += 1;
 			}
@@ -147,4 +151,7 @@ pub const Renderer = struct {
 		};
 	}
 
+	fn linearToGamma(linear_component: f32) f32 {
+		return if (linear_component > 0) sqrt(linear_component) else 0;
+	}
 };
