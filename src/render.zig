@@ -64,20 +64,43 @@ pub const Renderer = struct {
 	const bg_color1: Vector3 = .init(1, 1, 1);
 	const bg_color2: Vector3 = .init(0.4, 0.7, 1);
 
-	const antialiasing_sample_count = 6; // Over 50 makes no visual difference at 200, 100
-
 	const max_float = 100.0;
+	const max_depth = 1;
 
 	nx: u32,
 	ny: u32,
 	camera: Camera,
+	aa_sample_count: u32,
 
-	pub fn init(image_width: u32, image_height: u32) Renderer {
+	pub fn init(image_width: u32, image_height: u32, antialiasing_sample_count: u32) Renderer {
 		return .{
 			.camera = .init(image_width, image_height),
 			.nx = image_width,
-			.ny = image_height
+			.ny = image_height,
+			.aa_sample_count = antialiasing_sample_count
 		};
+	}
+
+	fn colorFromRay(ray: Ray, current_depth: u32, world: *const BodyList, random: std.Random) Vector3 {
+		if (world.hit(ray, 0.001, max_float)) |record| { // Ignore hits close to the intersection point
+			const direction = utils.randomOnHemisphere(record.normal, random);
+			if (current_depth > max_depth) return .init(0, 0, 0);
+			return .scale(
+				colorFromRay(
+					.init(record.hit_point, direction),
+					current_depth + 1,
+					world,
+					random
+				),
+				0.5
+			);
+
+		} else {
+			// Background
+			const normalized_direction: Vector3 = .normalized(ray.direction);
+			const t = (normalized_direction.y + 1.0) / 2; // y normalized to (0; 1)
+			return lerp(bg_color1, bg_color2, t);
+		}
 	}
 
 	pub fn render(self: *const Renderer, buffer: PixelArray, seed: u64, world: *const BodyList) !void {
@@ -89,15 +112,15 @@ pub const Renderer = struct {
 			for (0..self.nx) |i| {
 				var color: Vector3 = .init(0, 0, 0);
 
-				for (0..antialiasing_sample_count) |value| {
+				for (0..self.aa_sample_count) |value| {
 					_ = value;
 					const u: f32 = (@as(f32, @floatFromInt(i)) + random.float(f32)) / @as(f32, @floatFromInt(self.nx));
 					const v: f32 = (@as(f32, @floatFromInt(j)) + random.float(f32)) / @as(f32, @floatFromInt(self.ny));
 
 					const ray = self.camera.getRay(u, v);
-					color = .add(color, colorFromRay(ray, world, random));
+					color = .add(color, colorFromRay(ray, 0, world, random));
 				}
-				color = .scale(color, 1/@as(f32, antialiasing_sample_count));
+				color = .scale(color, 1/@as(f32, @floatFromInt(self.aa_sample_count)));
 
 				const rgb = toRGB(color);
 				// try writer.print("{} {} {}\n", .{rgb[0], rgb[1], rgb[2]});
@@ -117,12 +140,6 @@ pub const Renderer = struct {
 		);
 	}
 
-	fn getPixelDelta(width: u32, height: u32) [2]Vector3 {
-		const delta_u: Vector3 = .init(width, 0, 0);
-		const delta_v: Vector3 = .init(0, -height, 0);
-		return .{delta_u, delta_v};
-	}
-
 	fn toRGB(color: Vector3) [3]u8 {
 		return .{
 			@intFromFloat(color.x * 255.999),
@@ -131,26 +148,4 @@ pub const Renderer = struct {
 		};
 	}
 
-	fn colorFromRay(ray: Ray, world: *const BodyList, random: std.Random) Vector3 {
-		if (world.hit(ray, 0.0, max_float)) |record| {
-			const direction = utils.randomOnHemisphere(record.normal, random);
-			return .scale(
-				colorFromRay(
-					.init(record.hit_point, direction),
-					world,
-					random
-				),
-				0.5
-			);
-			// return .scale(
-			//.init(record.normal.x + 1, record.normal.y + 1, record.normal.z + 1),
-			//0.5
-			// );
-		} else {
-			// Background
-			const normalized_direction: Vector3 = .normalized(ray.direction);
-			const t = (normalized_direction.y + 1.0) / 2; // y normalized to (0; 1)
-			return lerp(bg_color1, bg_color2, t);
-		}
-	}
 };

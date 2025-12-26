@@ -59,8 +59,8 @@ fn writePixelsBMP(writer: *std.io.Writer, pixels: PixelArray, width: u32, height
 	}
 }
 
-pub fn renderAndWrite(writer: *std.io.Writer, allocator: std.mem.Allocator, width: u32, height: u32, format: ImageFormat) !void {
-	const renderer: Renderer = .init(width, height);
+pub fn renderAndWrite(writer: *std.io.Writer, allocator: std.mem.Allocator, width: u32, height: u32, aa_sample_count: u32, format: ImageFormat) !void {
+	const renderer: Renderer = .init(width, height, aa_sample_count);
 	const world: BodyList = .init();
 
 	var seed: u64 = undefined;
@@ -116,14 +116,14 @@ pub fn renderAndWrite(writer: *std.io.Writer, allocator: std.mem.Allocator, widt
 	std.log.info("Writing finished successfully!", .{});
 }
 
-pub fn renderAndWriteTo(filename: []const u8, allocator: std.mem.Allocator, width: u32, height: u32, format: ImageFormat) !void {
+pub fn renderAndWriteTo(filename: []const u8, allocator: std.mem.Allocator, width: u32, height: u32, aa_sample_count: u32, format: ImageFormat) !void {
 	var file = try std.fs.cwd().createFile(filename, .{});
 
 	const buffer_size = getBufferSize(width, height);
 	const buffer = try allocator.alloc(u8, buffer_size);
 	var file_writer = file.writer(buffer);
 
-	try renderAndWrite(&file_writer.interface, allocator, width, height, format);
+	try renderAndWrite(&file_writer.interface, allocator, width, height, aa_sample_count, format);
 
 	allocator.free(buffer);
 }
