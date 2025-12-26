@@ -4,6 +4,8 @@ const body = @import("body.zig");
 
 const sqrt = std.math.sqrt;
 const getRatio = utils.simplify;
+const Color = [3]u8;
+const PixelArray = []Color;
 const Vector3 = utils.Vector3;
 const Ray = utils.Ray;
 const Sphere = body.Sphere;
@@ -57,20 +59,19 @@ const Renderer = struct {
 	ny: u32,
 	camera: Camera,
 
-	pub fn init(resolution_x: u32, resolution_y: u32) Renderer {
+	pub fn init(image_width: u32, image_height: u32) Renderer {
 		return .{
-			.camera = .init(resolution_x, resolution_y),
-			.nx = resolution_x,
-			.ny = resolution_y
+			.camera = .init(image_width, image_height),
+			.nx = image_width,
+			.ny = image_height
 		};
 	}
 
-	pub fn render(self: *const Renderer, writer: *std.Io.Writer, world: *const BodyList) !void {
-		var seed: u64 = undefined;
-		try std.posix.getrandom(std.mem.asBytes(&seed));
+	pub fn render(self: *const Renderer, buffer: PixelArray, seed: u64, world: *const BodyList) !void {
 		var prng = std.Random.DefaultPrng.init(seed);
 		const random = prng.random();
 
+		var n: u64 = 0;
 		for (0..self.ny) |j| {
 			for (0..self.nx) |i| {
 				var color: Vector3 = .init(0, 0, 0);
@@ -86,7 +87,9 @@ const Renderer = struct {
 				color = .scale(color, 1/@as(f32, antialiasing_sample_count));
 
 				const rgb = toRGB(color);
-				try writer.print("{} {} {}\n", .{rgb[0], rgb[1], rgb[2]});
+				// try writer.print("{} {} {}\n", .{rgb[0], rgb[1], rgb[2]});
+				buffer[n] =rgb;
+				n += 1;
 			}
 		}
 	}
@@ -136,19 +139,104 @@ pub fn getBufferSize(comptime resolution_x: u32, comptime resolution_y: u32) u64
 	return header_size + resolution_x*resolution_y * pixel_size;
 }
 
-pub fn writePPM(writer: *std.Io.Writer, comptime resolution_x: u32, comptime resolution_y: u32) !void {
+fn writePPMFromPixelArray(writer: *std.io.Writer, pixels: PixelArray) !void {
+	for (pixels) |pixel| {
+		try writer.print("{} {} {}\n", .{pixel[0], pixel[1], pixel[2]});
+	}
+}
+
+fn writePixelsBMP(writer: *std.io.Writer, pixels: PixelArray, width: u32, height: u32) !void {
+	const row_bytes = width * 3;
+	const padding = (4 - (row_bytes % 4)) % 4;
+	var pad: Color = .{0, 0, 0};
+
+	for (0..height) |rev_y| {
+		const y = height - rev_y;
+		const row_start = y * width;
+		const row = pixels[row_start..row_start + width];
+
+		// Write pixels
+		for (row) |pixel| {
+			try writer.writeAll(&[_]u8{
+				pixel[2],
+				pixel[1],
+				pixel[0]
+			});
+		}
+
+		// Row padding
+		try writer.writeAll(pad[0..padding]);
+	}
+
+	for (pixels) |pixel| {
+		const bitmap = [_]u8{
+			pixel[2], // Blue
+			pixel[1], // Green
+			pixel[0], // Red
+		};
+		_ = try writer.write(&bitmap);
+	}
+}
+
+pub fn renderAndWrite(writer: *std.io.Writer, comptime width: u32, comptime height: u32, format: enum {bmp, ppm}) !void {
+	const renderer: Renderer = .init(width, height);
 	const world: BodyList = .init();
-	const my_renderer: Renderer = .init(resolution_x, resolution_y);
 
-	// Print header
-	std.log.info("Printing PPM...", .{});
-	try writer.print("P3\n{} {}\n255\n", .{resolution_x, resolution_y});
-	try writer.flush();
+	var seed: u64 = undefined;
+	try std.posix.getrandom(std.mem.asBytes(&seed));
 
-	// Print all pixels
-	try my_renderer.render(writer, &world);
+	switch (format) {
+		.bmp => {
+			const bitmap_size = 3 * height * (width + 1); // + 1 to account for padding
+			const pixel_count = 3 * height * width;
+			var pixels: [pixel_count]Color = @splat(.{0, 0, 0});
 
+			const tag: [2]u8 = .{'B', 'M'}; // "BM" tag
+			var header = [_]u32{
+				0x00, // File size, to be updated
 
-	try writer.flush();
-	std.log.info("Printing finished successfully!", .{});
+				0x00, // Unused
+				0x36, // Byte offset of pixel data
+				0x28, // Header size
+				width, height, // Image dimensions
+
+				0x18_00_01, // 24 bits/pixel, 1 color plane (in 4 bytes to fit in this array)
+				0, // BI_RGB no compression
+				0, // Pixel data size in bytes
+				0x00_23_23, 0x00_23_23, // Print resolution
+
+				0, 0, // No color palette
+			};
+
+			// Set correct file size
+			header[0] = @sizeOf(@TypeOf(tag)) + @sizeOf(@TypeOf(header)) + bitmap_size;
+
+			// BMP Header
+			_ = try writer.write(&tag); // "BM" tag
+			for (header) |item| {
+				_ = try writer.writeInt(u32, item, .little);
+			}
+
+			// Render image to pixels
+			try renderer.render(&pixels, seed, &world);
+
+			// Pixel data
+			try writePixelsBMP(writer, &pixels, width, height);
+			try writer.flush();
+		},
+	.ppm => {
+		std.log.info("Printing PPM...", .{});
+		try writer.print("P3\n{} {}\n255\n", .{width, height});
+		try writer.flush();
+
+		// Print all pixels
+		var pixel_buffer: [width*height]Color = undefined;
+		try renderer.render(&pixel_buffer, seed, &world);
+		try writePPMFromPixelArray(writer, &pixel_buffer);
+
+		// Finish
+		std.log.info("Printing finished successfully!", .{});
+		try writer.flush();
+	}
+	}
 }
