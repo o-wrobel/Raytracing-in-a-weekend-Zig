@@ -64,9 +64,9 @@ pub const Renderer = struct {
 	const bg_color1: Vector3 = .init(1, 1, 1);
 	const bg_color2: Vector3 = .init(0.4, 0.7, 1);
 
-	const antialiasing_sample_count = 20; // Over 50 makes no visual difference at 200, 100
+	const antialiasing_sample_count = 6; // Over 50 makes no visual difference at 200, 100
 
-	const max_float = 10.0;
+	const max_float = 100.0;
 
 	nx: u32,
 	ny: u32,
@@ -95,7 +95,7 @@ pub const Renderer = struct {
 					const v: f32 = (@as(f32, @floatFromInt(j)) + random.float(f32)) / @as(f32, @floatFromInt(self.ny));
 
 					const ray = self.camera.getRay(u, v);
-					color = .add(color, colorFromRay(ray, world));
+					color = .add(color, colorFromRay(ray, world, random));
 				}
 				color = .scale(color, 1/@as(f32, antialiasing_sample_count));
 
@@ -131,12 +131,21 @@ pub const Renderer = struct {
 		};
 	}
 
-	fn colorFromRay(ray: Ray, world: *const BodyList) Vector3 {
+	fn colorFromRay(ray: Ray, world: *const BodyList, random: std.Random) Vector3 {
 		if (world.hit(ray, 0.0, max_float)) |record| {
+			const direction = utils.randomOnHemisphere(record.normal, random);
 			return .scale(
-				.init(record.normal.x + 1, record.normal.y + 1, record.normal.z + 1),
+				colorFromRay(
+					.init(record.hit_point, direction),
+					world,
+					random
+				),
 				0.5
 			);
+			// return .scale(
+			//.init(record.normal.x + 1, record.normal.y + 1, record.normal.z + 1),
+			//0.5
+			// );
 		} else {
 			// Background
 			const normalized_direction: Vector3 = .normalized(ray.direction);

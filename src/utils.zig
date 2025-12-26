@@ -74,6 +74,23 @@ pub const Ray = struct {
 	}
 };
 
+pub fn randomUnitVector(random: std.Random) Vector3 {
+	var p: Vector3 = .init(1, 1, 1);
+	while (p.magnitude()*p.magnitude() >= 1 or p.magnitude()*p.magnitude() < 1e-160) {
+		p = .init(
+			2 * random.float(f32) - 1,
+			2 * random.float(f32) - 1,
+			2 * random.float(f32) - 1,
+		);
+	}
+	return p.normalized();
+}
+
+pub fn randomOnHemisphere(normal: Vector3, random: std.Random) Vector3 {
+	const tangent_point = randomUnitVector(random);
+	return if (Vector3.dot(tangent_point, normal) > 0) tangent_point else .scale(tangent_point, -1);
+}
+
 pub fn simplify(a: u32, b: u32) [2]u32 {
 	const gcd = std.math.gcd(a , b);
 	return .{a/gcd, b/gcd};
