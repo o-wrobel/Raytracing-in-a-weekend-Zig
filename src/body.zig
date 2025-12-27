@@ -31,41 +31,53 @@ pub const Record = struct {
 	}
 };
 
-pub const Material = struct {
-	const Type = enum {
-		lambertian,
-		metal
+pub const Material = union (enum) {
+	pub const Lambertian = struct {
+		albedo: Vector3,
+
+		pub fn init(albedo: Color) Material {
+			return .{
+				.lambertian = .{
+					.albedo = albedo
+				}
+			};
+		}
 	};
+
+	pub const Metal = struct {
+		albedo: Vector3,
+
+		pub fn init(albedo: Color) Material {
+			return .{
+				.metal = .{
+					.albedo = albedo
+				}
+			};
+		}
+	};
+
 	const ScatterReturn = struct {
 		scatterred_ray: Ray,
 		color_attenuation: Color
 	};
 
-	type: Type,
-	albedo: Color,
-
-	pub fn init(surface_type: Type, albedo: Color) Material {
-		return .{
-			.type = surface_type,
-			.albedo = albedo
-		};
-
-	}
+	lambertian: Lambertian,
+	metal: Metal,
 
 	pub fn scatter(self: *const Material, ray_in: Ray, record: Record, random: *const std.Random) ?ScatterReturn {
 		var scattered_ray: Ray = undefined;
 		var color_attenuation: Color = undefined;
 
-		switch (self.type) {
-			.lambertian => {
+		switch (self.*) {
+			.lambertian => |material| {
 				var scattered_direction: Vector3 = .add(record.normal, utils.randomUnitVector(random));
 				if (utils.closeToZero(scattered_direction)) scattered_direction = record.normal;
-				color_attenuation = self.albedo;
+				color_attenuation = material.albedo;
 				scattered_ray = Ray.init(record.hit_point, scattered_direction);
 			},
-			.metal => {
+			.metal => |material| {
 				const reflected: Vector3 = .reflect(ray_in.direction, record.normal);
-				color_attenuation = self.albedo;
+				color_attenuation = material.albedo;
 				scattered_ray = Ray.init(record.hit_point, reflected);
 			}
 		}

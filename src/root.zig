@@ -1,3 +1,4 @@
+const RayTracer = @This();
 const std = @import("std");
 const utils = @import("utils.zig");
 const body = @import("body.zig");
@@ -16,12 +17,22 @@ pub const initWorld = body.BodyList.init;
 pub const deinitWorld = body.BodyList.deinit;
 pub const Body = body.Sphere;
 
-pub const test_world = blk: {
-	const mirror = initMaterial(.metal, .init(0.7, 0.7, 0.8));
-	const blue_steel = initMaterial(.metal, .init(0.3, 0.3, 1));
-	const sky_blue_smooth = initMaterial(.lambertian, .init(0.5, 0.5, 1));
-	const red_smooth = initMaterial(.lambertian, .init(1, 0, 0));
-	const ground = initMaterial(.lambertian, .init(0.3, 0.9, 0.1));
+pub var output_directory = undefined;
+
+pub const test_render_config = RenderConfig{
+	.image_width = 300,
+	.image_height = 150,
+	.samples_per_pixel = 10,
+	.reflection_depth = 50,
+};
+
+const test_bodies = blk: {
+
+	const ground = body.Material.Lambertian.init(.init(0.3, 0.9, 0.1));
+	const mirror = body.Material.Metal.init(.init(0.7, 0.7, 0.7));
+	const red_smooth = body.Material.Lambertian.init(.init(1, 0, 0));
+	const sky_blue_smooth = body.Material.Lambertian.init(.init(0.5, 0.5, 1));
+	const blue_steel = body.Material.Metal.init(.init(0.3, 0.3, 1));
 
 	const sphere1 = initSphere(.init(0, -100.5, -1), 100, &ground);
 	const sphere2 = initSphere(.init(1, 0, -1.2), 0.5, &mirror);
@@ -36,20 +47,17 @@ pub const test_world = blk: {
 		&sphere4,
 		&sphere5
 	};
-	break :blk spheres;
-};
-
-pub const test_render_config = RenderConfig{
-	.image_width = 300,
-	.image_height = 150,
-	.samples_per_pixel = 10,
-	.reflection_depth = 50,
+	break :blk &spheres;
 };
 
 const ImageFormat = enum {
 	ppm,
 	bmp,
 };
+
+pub fn getTestWorld(allocator: std.mem.Allocator) !BodyList {
+	return initWorld(test_bodies, allocator);
+}
 
 pub fn getBufferSize(resolution_x: u32, resolution_y: u32) u64 {
 	const header_size = 9 + std.math.log10(resolution_x) + std.math.log10(resolution_y);
@@ -174,7 +182,7 @@ pub fn renderToFile(filename: []const u8, allocator: std.mem.Allocator,  render_
 test "BMP test" {
 	const test_allocator = std.testing.allocator;
 
-	var world = try initWorld(&test_world, test_allocator);
+	var world = try getTestWorld(test_allocator);
 	try renderToFile("test_output_image.bmp", test_allocator, &test_render_config, &world, .bmp);
 	deinitWorld(&world, test_allocator);
 }
@@ -182,7 +190,7 @@ test "BMP test" {
 test "PPM test" {
 	const test_allocator = std.testing.allocator;
 
-	var world = try initWorld(&test_world, test_allocator);
+	var world = try getTestWorld(test_allocator);
 	try renderToFile("test_output_image.ppm", test_allocator, &test_render_config, &world, .ppm);
 	deinitWorld(&world, test_allocator);
 }
