@@ -4,13 +4,15 @@ const body = @import("body.zig");
 
 const sqrt = std.math.sqrt;
 const getRatio = utils.simplify;
-const Color = [3]u8;
-const PixelArray = []Color;
+
+pub const Rgb = [3]u8;
+pub const PixelArray = []Rgb;
 const Vector3 = utils.Vector3;
 const Ray = utils.Ray;
 const Sphere = body.Sphere;
 const Record = body.Record;
 const BodyList = body.BodyList;
+
 
 const Camera = struct {
 	center: Vector3,
@@ -61,23 +63,26 @@ const Camera = struct {
 };
 
 pub const Renderer = struct {
+	pub const Config = struct {
+		image_width: u32,
+		image_height: u32,
+		samples_per_pixel: u32,
+		reflection_depth: u32
+	};
+
 	const bg_color1: Vector3 = .init(1, 1, 1);
 	const bg_color2: Vector3 = .init(0.4, 0.7, 1);
 
 	const max_float = 100.0;
-	const max_depth = 1;
+	const max_depth = 50;
 
-	nx: u32,
-	ny: u32,
+	config_data: *const Config,
 	camera: Camera,
-	samples_per_pixel: u32,
 
-	pub fn init(image_width: u32, image_height: u32, antialiasing_sample_count: u32) Renderer {
+	pub fn init(config: *const Config) Renderer {
 		return .{
-			.camera = .init(image_width, image_height),
-			.nx = image_width,
-			.ny = image_height,
-			.samples_per_pixel = antialiasing_sample_count
+			.camera = .init(config.image_width, config.image_height),
+			.config_data = config
 		};
 	}
 
@@ -120,28 +125,31 @@ pub const Renderer = struct {
 		var prng = std.Random.DefaultPrng.init(seed);
 		const random = prng.random();
 
-		var n: u64 = 0;
-		for (0..self.ny) |j| {
-			for (0..self.nx) |i| {
+		const nx = self.config_data.image_width;
+		const ny = self.config_data.image_height;
+		const sample_count = self.config_data.samples_per_pixel;
+
+		var pixel_index: u64 = 0;
+		for (0..ny) |j| {
+			for (0..nx) |i| {
 				var color: Vector3 = .init(0, 0, 0);
 
-				for (0..self.samples_per_pixel) |value| {
-					_ = value;
-					const u: f32 = (@as(f32, @floatFromInt(i)) + random.float(f32)) / @as(f32, @floatFromInt(self.nx));
-					const v: f32 = (@as(f32, @floatFromInt(j)) + random.float(f32)) / @as(f32, @floatFromInt(self.ny));
+				for (0..self.config_data.samples_per_pixel) |_| {
+					const u: f32 = (@as(f32, @floatFromInt(i)) + random.float(f32)) / @as(f32, @floatFromInt(nx));
+					const v: f32 = (@as(f32, @floatFromInt(j)) + random.float(f32)) / @as(f32, @floatFromInt(ny));
 
 					const ray = self.camera.getRay(u, v);
 					color = .add(color, colorFromRay(ray, 0, world, &random));
 				}
-				color = .scale(color, 1/@as(f32, @floatFromInt(self.samples_per_pixel)));
+				color = .scale(color, 1/@as(f32, @floatFromInt(sample_count)));
 
 				const r = linearToGamma(color.x);
 				const g = linearToGamma(color.y);
 				const b = linearToGamma(color.z);
 
 				const rgb = toRGB(.init(r, g, b));
-				buffer[n] = rgb;
-				n += 1;
+				buffer[pixel_index] = rgb;
+				pixel_index += 1;
 			}
 		}
 	}

@@ -3,11 +3,48 @@ const utils = @import("utils.zig");
 const body = @import("body.zig");
 const render = @import("render.zig");
 
-const Color = [3]u8;
-const PixelArray = []Color;
+const Rgb = render.Rgb;
+const PixelArray = render.PixelArray;
 
 const BodyList = body.BodyList;
 const Renderer = render.Renderer;
+pub const RenderConfig = render.Renderer.Config;
+
+pub const initMaterial = body.Material.init;
+pub const initSphere = body.Sphere.init;
+pub const initWorld = body.BodyList.init;
+pub const deinitWorld = body.BodyList.deinit;
+pub const Body = body.Sphere;
+
+pub const test_world = blk: {
+	const mirror = initMaterial(.metal, .init(0.7, 0.7, 0.8));
+	const blue_steel = initMaterial(.metal, .init(0.3, 0.3, 1));
+	const sky_blue_smooth = initMaterial(.lambertian, .init(0.5, 0.5, 1));
+	const red_smooth = initMaterial(.lambertian, .init(1, 0, 0));
+	const ground = initMaterial(.lambertian, .init(0.3, 0.9, 0.1));
+
+	const sphere1 = initSphere(.init(0, -100.5, -1), 100, &ground);
+	const sphere2 = initSphere(.init(1, 0, -1.2), 0.5, &mirror);
+	const sphere3 = initSphere(.init(-1.2, 0, -0.9), 0.5, &blue_steel);
+	const sphere4 = initSphere(.init(-0.3, 1.6, -5), 2, &sky_blue_smooth);
+	const sphere5 = initSphere(.init(0.3, 0.35, -0.8), 0.2, &red_smooth);
+
+	const spheres = [_]*const Body{
+		&sphere1,
+		&sphere2,
+		&sphere3,
+		&sphere4,
+		&sphere5
+	};
+	break :blk spheres;
+};
+
+pub const test_render_config = RenderConfig{
+	.image_width = 300,
+	.image_height = 150,
+	.samples_per_pixel = 10,
+	.reflection_depth = 50,
+};
 
 const ImageFormat = enum {
 	ppm,
@@ -20,16 +57,16 @@ pub fn getBufferSize(resolution_x: u32, resolution_y: u32) u64 {
 	return header_size + resolution_x*resolution_y * pixel_size;
 }
 
-fn writePixelsPPM(writer: *std.io.Writer, pixels: PixelArray) !void {
+fn writePixelsPPM(writer: *std.Io.Writer, pixels: PixelArray) !void {
 	for (pixels) |pixel| {
 		try writer.print("{} {} {}\n", .{pixel[0], pixel[1], pixel[2]});
 	}
 }
 
-fn writePixelsBMP(writer: *std.io.Writer, pixels: PixelArray, width: u32, height: u32) !void {
+fn writePixelsBMP(writer: *std.Io.Writer, pixels: PixelArray, width: u32, height: u32) !void {
 	const row_bytes = width * 3;
 	const padding = (4 - (row_bytes % 4)) % 4;
-	var pad: Color = .{0, 0, 0};
+	var pad: Rgb = .{0, 0, 0};
 
 	for (0..height) |rev_y| {
 		const y = height - rev_y;
@@ -59,22 +96,25 @@ fn writePixelsBMP(writer: *std.io.Writer, pixels: PixelArray, width: u32, height
 	}
 }
 
-pub fn renderAndWrite(writer: *std.io.Writer, allocator: std.mem.Allocator, width: u32, height: u32, aa_sample_count: u32, format: ImageFormat) !void {
-	const renderer: Renderer = .init(width, height, aa_sample_count);
-	const world: BodyList = .init();
+pub fn renderWorld(world: *const BodyList, render_config: *const RenderConfig, allocator: std.mem.Allocator) !PixelArray {
+	const renderer: Renderer = .init(render_config);
 
 	var seed: u64 = undefined;
 	try std.posix.getrandom(std.mem.asBytes(&seed));
 
-	const pixel_count = 3 * height * width;
-	const pixel_buffer = try allocator.alloc(Color, pixel_count);
+	const res_x = render_config.image_width;
+	const res_y = render_config.image_height;
+	const pixel_count = 3 * res_x * res_y;
+	const pixel_buffer = try allocator.alloc(Rgb, pixel_count);
 
-	std.log.info("Rendering image...", .{});
-	try renderer.render(pixel_buffer, seed, &world);
+	try renderer.render(pixel_buffer, seed, world);
+	return pixel_buffer;
+}
 
+pub fn writeRender(writer: *std.Io.Writer, allocator: std.mem.Allocator, pixel_array: PixelArray, res_x: u32, res_y: u32, format: ImageFormat) !void {
 	switch (format) {
 		.bmp => {
-			const bitmap_size = 3 * height * (width + 1); // + 1 to account for padding
+			const bitmap_size = 3*res_y*(res_x); // + 1 to account for padding
 
 			const tag: [2]u8 = .{'B', 'M'}; // "BM" tag
 			var header = [_]u32{
@@ -83,7 +123,7 @@ pub fn renderAndWrite(writer: *std.io.Writer, allocator: std.mem.Allocator, widt
 				0x00, // Unused
 				0x36, // Byte offset of pixel data
 				0x28, // Header size
-				width, height, // Image dimensions
+				res_x, res_y, // Image dimensions
 
 				0x18_00_01, // 24 bits/pixel, 1 color plane (in 4 bytes to fit in this array)
 				0, // BI_RGB no compression
@@ -102,41 +142,47 @@ pub fn renderAndWrite(writer: *std.io.Writer, allocator: std.mem.Allocator, widt
 				try writer.writeInt(u32, item, .little);
 			}
 			// Write pixels
-			try writePixelsBMP(writer, pixel_buffer, width, height);
+			try writePixelsBMP(writer, pixel_array, res_x, res_y);
 		},
 		.ppm => {
-			std.log.info("Writing to file...", .{});
-			try writer.print("P3\n{} {}\n255\n", .{width, height});
+			try writer.print("P3\n{} {}\n255\n", .{res_x, res_y});
 
 			// Write pixels
-			try writePixelsPPM(writer, pixel_buffer);
+			try writePixelsPPM(writer, pixel_array);
 		},
 	}
-	allocator.free(pixel_buffer);
+	allocator.free(pixel_array);
 	try writer.flush();
-	std.log.info("Writing finished successfully!", .{});
 }
 
-pub fn renderAndWriteTo(filename: []const u8, allocator: std.mem.Allocator, width: u32, height: u32, aa_sample_count: u32, format: ImageFormat) !void {
+pub fn renderToFile(filename: []const u8, allocator: std.mem.Allocator,  render_config: *const RenderConfig, world: *const BodyList, format: ImageFormat) !void {
 	var file = try std.fs.cwd().createFile(filename, .{});
 
-	const buffer_size = getBufferSize(width, height);
-	const buffer = try allocator.alloc(u8, buffer_size);
-	var file_writer = file.writer(buffer);
+	const buffer_size = getBufferSize(render_config.image_width, render_config.image_height);
+	const writer_buffer = try allocator.alloc(u8, buffer_size);
+	var file_writer = file.writer(writer_buffer);
+	std.log.info("Rendering Image...", .{});
+	const image = try renderWorld(world, render_config, allocator);
+	std.log.info("Image rendered successfully!", .{});
+	std.log.info("Saving render file...", .{});
+	try writeRender(&file_writer.interface, allocator, image, render_config.image_width, render_config.image_height, format);
+	std.log.info("File Saved!", .{});
 
-	try renderAndWrite(&file_writer.interface, allocator, width, height, aa_sample_count, format);
-
-	allocator.free(buffer);
+	allocator.free(writer_buffer);
 }
 
 test "BMP test" {
 	const test_allocator = std.testing.allocator;
 
-	try renderAndWriteTo("test_output_image.bmp", test_allocator, 400, 300, 50, .bmp);
+	var world = try initWorld(&test_world, test_allocator);
+	try renderToFile("test_output_image.bmp", test_allocator, &test_render_config, &world, .bmp);
+	deinitWorld(&world, test_allocator);
 }
 
 test "PPM test" {
 	const test_allocator = std.testing.allocator;
 
-	try renderAndWriteTo("test_output_image.ppm", test_allocator, 100, 50, 20, .ppm);
+	var world = try initWorld(&test_world, test_allocator);
+	try renderToFile("test_output_image.ppm", test_allocator, &test_render_config, &world, .ppm);
+	deinitWorld(&world, test_allocator);
 }

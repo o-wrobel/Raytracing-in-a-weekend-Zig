@@ -1,5 +1,7 @@
 const std = @import("std");
 
+pub const Color = Vector3;
+
 pub const Vector3 = struct {
 	x: f32,
 	y: f32,

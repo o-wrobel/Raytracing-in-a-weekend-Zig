@@ -3,10 +3,8 @@ const utils = @import("utils.zig");
 
 const sqrt = std.math.sqrt;
 const Vector3 = utils.Vector3;
+const Color = utils.Color;
 const Ray = utils.Ray;
-
-const sphere_amount = 3;
-const material_1: Material = .init(.lambertian, .init(0.8, 0.8, 0));
 
 pub const Record = struct {
 	const FaceDirection = enum {outward, inward};
@@ -40,13 +38,13 @@ pub const Material = struct {
 	};
 	const ScatterReturn = struct {
 		scatterred_ray: Ray,
-		color_attenuation: Vector3
+		color_attenuation: Color
 	};
 
 	type: Type,
-	albedo: Vector3,
+	albedo: Color,
 
-	pub fn init(surface_type: Type, albedo: Vector3) Material {
+	pub fn init(surface_type: Type, albedo: Color) Material {
 		return .{
 			.type = surface_type,
 			.albedo = albedo
@@ -56,7 +54,7 @@ pub const Material = struct {
 
 	pub fn scatter(self: *const Material, ray_in: Ray, record: Record, random: *const std.Random) ?ScatterReturn {
 		var scattered_ray: Ray = undefined;
-		var color_attenuation: Vector3 = undefined;
+		var color_attenuation: Color = undefined;
 
 		switch (self.type) {
 			.lambertian => {
@@ -118,13 +116,13 @@ pub const Sphere = struct {
 };
 
 pub const BodyList = struct {
-	items: [sphere_amount]Sphere,
+	list: std.ArrayList(*const Sphere),
 
 	pub fn hit(self: *const BodyList, ray: Ray, t_min: f32, t_max: f32) ?Record {
 		var has_hit_anything = false;
 		var current_record: Record = undefined;
 		var closest_so_far = t_max;
-		for (self.items) |sphere| {
+		for (self.list.items) |sphere| {
 			if (sphere.hit(ray, t_min, closest_so_far)) |record| {
 				has_hit_anything = true;
 				closest_so_far = record.ray_length;
@@ -134,13 +132,18 @@ pub const BodyList = struct {
 		return if (has_hit_anything) current_record else null;
 	}
 
-	pub fn init() BodyList {
-		var bodies: [sphere_amount]Sphere = undefined;
-		bodies[0] = Sphere.init(.init(0, 0, -1), 0.5, &material_1);
-		bodies[1] = Sphere.init(.init(0, -100.5, -1), 100, &material_1);
-		bodies[2] = Sphere.init(.init(-5, 2, -3), 2, &material_1);
+	pub fn init(init_list: []const *const Sphere, allocator: std.mem.Allocator) !BodyList {
+		var list: std.ArrayList(*const Sphere) = .empty;
+		for (init_list) |body| {
+			try list.append(allocator, body);
+		}
+
 		return .{
-			.items = bodies
+			.list = list
 		};
+	}
+
+	pub fn deinit(self: *BodyList, allocator: std.mem.Allocator) void {
+		self.list.deinit(allocator);
 	}
 };
