@@ -166,13 +166,15 @@ pub fn writeRender(writer: *std.Io.Writer, allocator: std.mem.Allocator, pixel_a
 pub fn renderToFile(filename: []const u8, allocator: std.mem.Allocator,  render_config: *const RenderConfig, world: *const BodyList, format: ImageFormat) !void {
 	var file = try std.fs.cwd().createFile(filename, .{});
 
-	const buffer_size = getBufferSize(render_config.image_width, render_config.image_height);
-	const writer_buffer = try allocator.alloc(u8, buffer_size);
-	var file_writer = file.writer(writer_buffer);
 	std.log.info("Rendering Image...", .{});
 	const image = try renderWorld(world, render_config, allocator);
 	std.log.info("Image rendered successfully!", .{});
+
 	std.log.info("Saving render file...", .{});
+	const buffer_size = getBufferSize(render_config.image_width, render_config.image_height);
+	const writer_buffer = try allocator.alloc(u8, buffer_size);
+	var file_writer = file.writer(writer_buffer);
+
 	try writeRender(&file_writer.interface, allocator, image, render_config.image_width, render_config.image_height, format);
 	std.log.info("File Saved!", .{});
 
