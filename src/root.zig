@@ -9,13 +9,11 @@ const PixelArray = render.PixelArray;
 
 const BodyList = body.BodyList;
 const Renderer = render.Renderer;
-pub const RenderConfig = render.Renderer.Config;
 
-pub const initMaterial = body.Material.init;
-pub const initSphere = body.Sphere.init;
-pub const initWorld = body.BodyList.init;
-pub const deinitWorld = body.BodyList.deinit;
+pub const RenderConfig = render.Renderer.Config;
 pub const Body = body.Sphere;
+pub const World = body.BodyList;
+pub const Material = body.Material;
 
 pub var output_directory = undefined;
 
@@ -34,11 +32,11 @@ const test_bodies = blk: {
 	const sky_blue_smooth = body.Material.Lambertian.init(.init(0.5, 0.5, 1));
 	const blue_steel = body.Material.Metal.init(.init(0.3, 0.3, 1));
 
-	const sphere1 = initSphere(.init(0, -100.5, -1), 100, &ground);
-	const sphere2 = initSphere(.init(1, 0, -1.2), 0.5, &mirror);
-	const sphere3 = initSphere(.init(-1.2, 0, -0.9), 0.5, &blue_steel);
-	const sphere4 = initSphere(.init(-0.3, 1.6, -5), 2, &sky_blue_smooth);
-	const sphere5 = initSphere(.init(0.3, 0.35, -0.8), 0.2, &red_smooth);
+	const sphere1 = Body.init(.init(0, -100.5, -1), 100, &ground);
+	const sphere2 = Body.init(.init(1, 0, -1.2), 0.5, &mirror);
+	const sphere3 = Body.init(.init(-1.2, 0, -0.9), 0.5, &blue_steel);
+	const sphere4 = Body.init(.init(-0.3, 1.6, -5), 2, &sky_blue_smooth);
+	const sphere5 = Body.init(.init(0.3, 0.35, -0.8), 0.2, &red_smooth);
 
 	const spheres = [_]*const Body{
 		&sphere1,
@@ -55,8 +53,8 @@ const ImageFormat = enum {
 	bmp,
 };
 
-pub fn getTestWorld(allocator: std.mem.Allocator) !BodyList {
-	return initWorld(test_bodies, allocator);
+pub fn getTestWorld(allocator: std.mem.Allocator) !World {
+	return World.init(test_bodies, allocator);
 }
 
 pub fn getBufferSize(resolution_x: u32, resolution_y: u32) u64 {
@@ -104,7 +102,7 @@ fn writePixelsBMP(writer: *std.Io.Writer, pixels: PixelArray, width: u32, height
 	}
 }
 
-pub fn renderWorld(world: *const BodyList, render_config: *const RenderConfig, allocator: std.mem.Allocator) !PixelArray {
+pub fn renderWorld(world: *const World, render_config: *const RenderConfig, allocator: std.mem.Allocator) !PixelArray {
 	const renderer: Renderer = .init(render_config);
 
 	var seed: u64 = undefined;
@@ -163,7 +161,7 @@ pub fn writeRender(writer: *std.Io.Writer, allocator: std.mem.Allocator, pixel_a
 	try writer.flush();
 }
 
-pub fn renderToFile(filename: []const u8, allocator: std.mem.Allocator,  render_config: *const RenderConfig, world: *const BodyList, format: ImageFormat) !void {
+pub fn renderToFile(filename: []const u8, allocator: std.mem.Allocator,  render_config: *const RenderConfig, world: *const World, format: ImageFormat) !void {
 	var file = try std.fs.cwd().createFile(filename, .{});
 
 	std.log.info("Rendering Image...", .{});
@@ -186,7 +184,7 @@ test "BMP test" {
 
 	var world = try getTestWorld(test_allocator);
 	try renderToFile("test_output_image.bmp", test_allocator, &test_render_config, &world, .bmp);
-	deinitWorld(&world, test_allocator);
+	world.deinit(test_allocator);
 }
 
 test "PPM test" {
@@ -194,5 +192,5 @@ test "PPM test" {
 
 	var world = try getTestWorld(test_allocator);
 	try renderToFile("test_output_image.ppm", test_allocator, &test_render_config, &world, .ppm);
-	deinitWorld(&world, test_allocator);
+	world.deinit(test_allocator);
 }

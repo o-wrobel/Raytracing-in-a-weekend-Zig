@@ -13,7 +13,6 @@ const Sphere = body.Sphere;
 const Record = body.Record;
 const BodyList = body.BodyList;
 
-
 const Camera = struct {
 	center: Vector3,
 	viewport_upper_left: Vector3,
@@ -88,18 +87,21 @@ pub const Renderer = struct {
 
 	fn colorFromRay(ray: Ray, current_depth: u32, world: *const BodyList, random: *const std.Random) Vector3 {
 		if (current_depth > max_depth) return .init(0, 0, 0);
-		if (world.hit(ray, 0.001, max_float)) |record| { // Ignore hits close to the intersection point
-			if (record.material.scatter(ray, record, random)) |temp| {
+		if (body.hitWorld(world, ray, 0.001, max_float)) |record| { // Ignore hits close to the intersection point
+			if (body.scatterOnMaterial(record.material, ray, record, random)) |temp| {
+				const refracted_ray = temp[0];
+				const color_attenuation = temp[1];
+
 				const color_from_ray = colorFromRay(
-					temp.scatterred_ray,
+					refracted_ray,
 					current_depth + 1,
 					world,
 					random
 				);
 				return .{
-					.x = color_from_ray.x * temp.color_attenuation.x,
-					.y = color_from_ray.y * temp.color_attenuation.y,
-					.z = color_from_ray.z * temp.color_attenuation.z,
+					.x = color_from_ray.x * color_attenuation.x,
+					.y = color_from_ray.y * color_attenuation.y,
+					.z = color_from_ray.z * color_attenuation.z,
 				};
 			}
 			const direction: Vector3 = .add(record.normal, utils.randomUnitVector(random));
@@ -112,7 +114,6 @@ pub const Renderer = struct {
 				),
 				0.5
 			);
-
 		} else {
 			// Background
 			const normalized_direction: Vector3 = .normalized(ray.direction);

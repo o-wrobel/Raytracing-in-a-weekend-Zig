@@ -12,8 +12,8 @@ pub fn main() !void {
 		.samples_per_pixel = 200
 	};
 
-	var world = try RayTracer.initWorld(&RayTracer.test_world, allocator);
-	defer RayTracer.deinitWorld(&world, allocator);
+	var world =  try RayTracer.getTestWorld(allocator);
+	world.deinit(allocator);
 
 	try RayTracer.renderToFile("output_image.bmp", allocator, &config, &world, .bmp);
 }
