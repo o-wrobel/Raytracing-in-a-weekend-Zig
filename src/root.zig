@@ -76,7 +76,7 @@ fn writePixelsBMP(writer: *std.Io.Writer, pixels: PixelArray, width: u32, height
 	const padding = (4 - (row_bytes % 4)) % 4;
 	var pad: Rgb = .{0, 0, 0};
 
-	for (0..height) |rev_y| {
+	for (1..height) |rev_y| {
 		const y = height - rev_y;
 		const row_start = y * width;
 		const row = pixels[row_start..row_start + width];
@@ -122,7 +122,7 @@ pub fn renderWorld(world: *const BodyList, render_config: *const RenderConfig, a
 pub fn writeRender(writer: *std.Io.Writer, allocator: std.mem.Allocator, pixel_array: PixelArray, res_x: u32, res_y: u32, format: ImageFormat) !void {
 	switch (format) {
 		.bmp => {
-			const bitmap_size = 3*res_y*(res_x); // + 1 to account for padding
+			const bitmap_size = 3*res_y*(res_x + 1); // + 1 to account for padding
 
 			const tag: [2]u8 = .{'B', 'M'}; // "BM" tag
 			var header = [_]u32{
