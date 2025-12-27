@@ -112,6 +112,7 @@ pub fn renderAndWrite(writer: *std.io.Writer, allocator: std.mem.Allocator, widt
 			try writePixelsPPM(writer, pixel_buffer);
 		},
 	}
+	allocator.free(pixel_buffer);
 	try writer.flush();
 	std.log.info("Writing finished successfully!", .{});
 }
@@ -126,4 +127,16 @@ pub fn renderAndWriteTo(filename: []const u8, allocator: std.mem.Allocator, widt
 	try renderAndWrite(&file_writer.interface, allocator, width, height, aa_sample_count, format);
 
 	allocator.free(buffer);
+}
+
+test "BMP test" {
+	const test_allocator = std.testing.allocator;
+
+	try renderAndWriteTo("test_output_image.bmp", test_allocator, 400, 300, 50, .bmp);
+}
+
+test "PPM test" {
+	const test_allocator = std.testing.allocator;
+
+	try renderAndWriteTo("test_output_image.ppm", test_allocator, 100, 50, 20, .ppm);
 }

@@ -70,20 +70,33 @@ pub const Renderer = struct {
 	nx: u32,
 	ny: u32,
 	camera: Camera,
-	aa_sample_count: u32,
+	samples_per_pixel: u32,
 
 	pub fn init(image_width: u32, image_height: u32, antialiasing_sample_count: u32) Renderer {
 		return .{
 			.camera = .init(image_width, image_height),
 			.nx = image_width,
 			.ny = image_height,
-			.aa_sample_count = antialiasing_sample_count
+			.samples_per_pixel = antialiasing_sample_count
 		};
 	}
 
-	fn colorFromRay(ray: Ray, current_depth: u32, world: *const BodyList, random: std.Random) Vector3 {
+	fn colorFromRay(ray: Ray, current_depth: u32, world: *const BodyList, random: *const std.Random) Vector3 {
 		if (current_depth > max_depth) return .init(0, 0, 0);
 		if (world.hit(ray, 0.001, max_float)) |record| { // Ignore hits close to the intersection point
+			if (record.material.scatter(ray, record, random)) |temp| {
+				const color_from_ray = colorFromRay(
+					temp.scatterred_ray,
+					current_depth + 1,
+					world,
+					random
+				);
+				return .{
+					.x = color_from_ray.x * temp.color_attenuation.x,
+					.y = color_from_ray.y * temp.color_attenuation.y,
+					.z = color_from_ray.z * temp.color_attenuation.z,
+				};
+			}
 			const direction: Vector3 = .add(record.normal, utils.randomUnitVector(random));
 			return .scale(
 				colorFromRay(
@@ -112,15 +125,15 @@ pub const Renderer = struct {
 			for (0..self.nx) |i| {
 				var color: Vector3 = .init(0, 0, 0);
 
-				for (0..self.aa_sample_count) |value| {
+				for (0..self.samples_per_pixel) |value| {
 					_ = value;
 					const u: f32 = (@as(f32, @floatFromInt(i)) + random.float(f32)) / @as(f32, @floatFromInt(self.nx));
 					const v: f32 = (@as(f32, @floatFromInt(j)) + random.float(f32)) / @as(f32, @floatFromInt(self.ny));
 
 					const ray = self.camera.getRay(u, v);
-					color = .add(color, colorFromRay(ray, 0, world, random));
+					color = .add(color, colorFromRay(ray, 0, world, &random));
 				}
-				color = .scale(color, 1/@as(f32, @floatFromInt(self.aa_sample_count)));
+				color = .scale(color, 1/@as(f32, @floatFromInt(self.samples_per_pixel)));
 
 				const r = linearToGamma(color.x);
 				const g = linearToGamma(color.y);

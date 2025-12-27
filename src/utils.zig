@@ -13,6 +13,14 @@ pub const Vector3 = struct {
 		};
 	}
 
+	pub fn opposite(self: Vector3) Vector3 {
+		return .{
+			.x = -self.x,
+			.y = -self.y,
+			.z = -self.z,
+		};
+	}
+
 	pub fn magnitude(self: Vector3) f32 {
 		return std.math.sqrt(
 			self.x*self.x +
@@ -57,6 +65,13 @@ pub const Vector3 = struct {
 	pub fn dot(v1: Vector3, v2: Vector3) f32 {
 		return v1.x*v2.x + v1.y*v2.y + v1.z*v2.z;
 	}
+
+	pub fn reflect(v1: Vector3, v2: Vector3) Vector3 {
+		return .subtract(
+			v1,
+			.scale(v2, 2*dot(v1, v2))
+		);
+	}
 };
 
 pub const Ray = struct {
@@ -74,7 +89,7 @@ pub const Ray = struct {
 	}
 };
 
-pub fn randomUnitVector(random: std.Random) Vector3 {
+pub fn randomUnitVector(random: *const std.Random) Vector3 {
 	var p: Vector3 = .init(1, 1, 1);
 	while (p.magnitude()*p.magnitude() >= 1 or p.magnitude()*p.magnitude() < 1e-160) {
 		p = .init(
@@ -84,6 +99,11 @@ pub fn randomUnitVector(random: std.Random) Vector3 {
 		);
 	}
 	return p.normalized();
+}
+
+pub fn closeToZero(v: Vector3) bool {
+	const s = 1e-8;
+	return (@abs(v.x) < s) and (@abs(v.y) < s) and (@abs(v.z) < s);
 }
 
 pub fn randomOnHemisphere(normal: Vector3, random: std.Random) Vector3 {
