@@ -13,6 +13,7 @@ const Sphere = body.Sphere;
 const Record = body.Record;
 const BodyList = body.BodyList;
 
+
 const Camera = struct {
 	center: Vector3,
 	viewport_upper_left: Vector3,
@@ -69,11 +70,17 @@ pub const Renderer = struct {
 		reflection_depth: u32
 	};
 
+	pub const test_config =Renderer.Config {
+		.image_width = 300,
+		.image_height = 150,
+		.samples_per_pixel = 10,
+		.reflection_depth = 50,
+};
+
 	const bg_color1: Vector3 = .init(1, 1, 1);
 	const bg_color2: Vector3 = .init(0.4, 0.7, 1);
 
-	const max_float = 100.0;
-	const max_depth = 50;
+	const max_float = 1000000;
 
 	config_data: *const Config,
 	camera: Camera,
@@ -85,7 +92,7 @@ pub const Renderer = struct {
 		};
 	}
 
-	fn colorFromRay(ray: Ray, current_depth: u32, world: *const BodyList, random: *const std.Random) Vector3 {
+	fn colorFromRay(ray: Ray, max_depth: u32, current_depth: u32, world: *const BodyList, random: *const std.Random) Vector3 {
 		if (current_depth > max_depth) return .init(0, 0, 0);
 		if (body.hitWorld(world, ray, 0.001, max_float)) |record| { // Ignore hits close to the intersection point
 			if (body.scatterOnMaterial(record.material, ray, record, random)) |temp| {
@@ -94,6 +101,7 @@ pub const Renderer = struct {
 
 				const color_from_ray = colorFromRay(
 					refracted_ray,
+					max_depth,
 					current_depth + 1,
 					world,
 					random
@@ -108,6 +116,7 @@ pub const Renderer = struct {
 			return .scale(
 				colorFromRay(
 					.init(record.hit_point, direction),
+					max_depth,
 					current_depth + 1,
 					world,
 					random
@@ -140,7 +149,7 @@ pub const Renderer = struct {
 					const v: f32 = (@as(f32, @floatFromInt(j)) + random.float(f32)) / @as(f32, @floatFromInt(ny));
 
 					const ray = self.camera.getRay(u, v);
-					color = .add(color, colorFromRay(ray, 0, world, &random));
+					color = .add(color, colorFromRay(ray, self.config_data.reflection_depth, 0, world, &random));
 				}
 				color = .scale(color, 1/@as(f32, @floatFromInt(sample_count)));
 
