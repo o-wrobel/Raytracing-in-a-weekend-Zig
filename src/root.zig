@@ -17,6 +17,7 @@ pub const Body = body.Sphere;
 pub const World = body.BodyList;
 pub const Material = body.Material;
 pub const Camera = render.Camera;
+pub const Scene = render.Scene;
 
 pub var output_directory = std.fs.cwd();
 
@@ -74,7 +75,7 @@ fn writePixelsBMP(writer: *std.Io.Writer, pixels: PixelArray, width: u32, height
 	}
 }
 
-pub fn renderWorld(render_config: *const RenderConfig, world: *const World, camera: *const render.Camera, allocator: std.mem.Allocator) !PixelArray {
+pub fn renderWorld(render_config: *const RenderConfig, scene: *const Scene, allocator: std.mem.Allocator) !PixelArray {
 	const renderer: Renderer = .init(render_config);
 
 	var seed: u64 = undefined;
@@ -85,7 +86,7 @@ pub fn renderWorld(render_config: *const RenderConfig, world: *const World, came
 	const pixel_count = 3 * res_x * res_y;
 	const pixel_buffer = try allocator.alloc(Rgb, pixel_count);
 
-	try renderer.render(pixel_buffer, seed, world, camera);
+	try renderer.render(pixel_buffer, seed, scene);
 	return pixel_buffer;
 }
 
@@ -133,9 +134,9 @@ pub fn writeRender(writer: *std.Io.Writer, allocator: std.mem.Allocator, pixel_a
 	try writer.flush();
 }
 
-pub fn renderToFile(filename: []const u8, allocator: std.mem.Allocator,  render_config: *const RenderConfig, world: *const World, camera: *const render.Camera, format: ImageFormat) !void {
+pub fn renderToFile(filename: []const u8, allocator: std.mem.Allocator,  render_config: *const RenderConfig, scene: *const Scene, format: ImageFormat) !void {
 	std.log.info("Rendering Image...", .{});
-	const image = try renderWorld(render_config, world, camera, allocator);
+	const image = try renderWorld(render_config, scene, allocator);
 	std.log.info("Image rendered successfully!", .{});
 
 	std.log.info("Saving render file...", .{});
@@ -162,8 +163,10 @@ test "BMP test" {
 	const camera_config: RayTracer.Camera.Config = .test_config;
 	const camera = RayTracer.Camera.init(config.image_width, config.image_height, &camera_config);
 
+	const scene: Scene = .init(&world, &camera);
+
 	try RayTracer.setOutputDirectory("output/test-output");
-	try renderToFile("test_output_image.bmp", test_allocator, &render.Renderer.test_config, &world, &camera, .bmp);
+	try renderToFile("test_output_image.bmp", test_allocator, &render.Renderer.test_config, &scene, .bmp);
 }
 
 test "PPM test" {

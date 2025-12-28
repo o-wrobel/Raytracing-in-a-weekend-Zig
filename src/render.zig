@@ -11,7 +11,7 @@ const Vector3 = utils.Vector3;
 const Ray = utils.Ray;
 const Sphere = body.Sphere;
 const Record = body.Record;
-const BodyList = body.BodyList;
+const World = body.BodyList;
 
 pub const Camera = struct {
 	pub const Config = struct {
@@ -22,13 +22,13 @@ pub const Camera = struct {
 		pub const test_config: Config = .{
 			.center_position = .init(-2, 2, 1),
 			.focus_point = .init(0, 0, -1),
-			.vertical_fov = 120
+			.vertical_fov = 60
 		};
 	};
 
-
 	config: *const Config,
 
+	// Camera frame vectors
 	viewport_u: Vector3,
 	viewport_v: Vector3,
 
@@ -97,6 +97,18 @@ pub const Camera = struct {
 	}
 };
 
+pub const Scene = struct {
+	camera: *const Camera,
+	world: *const World,
+
+	pub fn init(world: *const World, camera: *const Camera) Scene {
+		return .{
+			.world = world,
+			.camera = camera
+		};
+	}
+};
+
 pub const Renderer = struct {
 	pub const Config = struct {
 		image_width: u32,
@@ -125,7 +137,7 @@ pub const Renderer = struct {
 		};
 	}
 
-	fn colorFromRay(ray: Ray, max_depth: u32, current_depth: u32, world: *const BodyList, random: *const std.Random) Vector3 {
+	fn colorFromRay(ray: Ray, max_depth: u32, current_depth: u32, world: *const World, random: *const std.Random) Vector3 {
 		if (current_depth > max_depth) return .init(0, 0, 0);
 		if (body.hitWorld(world, ray, 0.001, max_float)) |record| { // Ignore hits close to the intersection point
 			if (body.scatterOnMaterial(record.material, ray, record, random)) |temp| {
@@ -164,13 +176,16 @@ pub const Renderer = struct {
 		}
 	}
 
-	pub fn render(self: *const Renderer, buffer: PixelArray, seed: u64, world: *const BodyList, camera: *const Camera) !void {
+	pub fn render(self: *const Renderer, buffer: PixelArray, seed: u64, scene: *const Scene) !void {
 		var prng = std.Random.DefaultPrng.init(seed);
 		const random = prng.random();
 
 		const nx = self.config_data.image_width;
 		const ny = self.config_data.image_height;
 		const sample_count = self.config_data.samples_per_pixel;
+
+		const camera = scene.camera;
+		const world = scene.world;
 
 		var pixel_index: u64 = 0;
 		for (0..ny) |j| {
