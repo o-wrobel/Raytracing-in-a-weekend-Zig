@@ -33,21 +33,26 @@ const test_bodies = blk: {
 	const red_smooth = body.Material.Lambertian.init(.init(1, 0, 0));
 	const sky_blue_smooth = body.Material.Lambertian.init(.init(0.5, 0.5, 1));
 	const blue_steel = body.Material.Metal.init(.init(0.3, 0.3, 1));
+	const glass = body.Material.Dielectric.init(1.5);
+	const bubble = body.Material.Dielectric.init(1.0/1.5);
 
 	_ = mirror;
+	_ = red_smooth;
 
 	const sphere1 = Body.init(.init(0, -100.5, -1), 100, &ground);
 	const sphere2 = Body.init(.init(1, 0, -1.2), 0.5, &fuzzy_mirror);
 	const sphere3 = Body.init(.init(-1.2, 0, -0.9), 0.5, &blue_steel);
 	const sphere4 = Body.init(.init(-0.3, 1.6, -5), 2, &sky_blue_smooth);
-	const sphere5 = Body.init(.init(0.3, 0.35, -0.8), 0.2, &red_smooth);
+	const sphere5 = Body.init(.init(0.3, 0.35, -0.8), 0.3, &glass);
+	const glass_bubble = Body.init(.init(0.3, 0.35, -0.8), 0.2, &bubble);
 
 	const spheres = [_]*const Body{
 		&sphere1,
 		&sphere2,
 		&sphere3,
 		&sphere4,
-		&sphere5
+		&sphere5,
+		&glass_bubble
 	};
 	break :blk &spheres;
 };

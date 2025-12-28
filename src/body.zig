@@ -1,10 +1,12 @@
 const std = @import("std");
 const utils = @import("utils.zig");
+const materials = @import("material.zig");
 
 const sqrt = std.math.sqrt;
 const Vector3 = utils.Vector3;
 const Color = utils.Color;
 const Ray = utils.Ray;
+pub const Material = materials.Material;
 
 const HitRecord = struct {
 	const FaceDirection = enum {outward, inward};
@@ -28,50 +30,6 @@ const HitRecord = struct {
 			.normal = normal
 		};
 	}
-};
-
-pub const Material = union (enum) {
-	pub const Lambertian = struct {
-		albedo: Vector3,
-
-		pub fn init(albedo: Color) Material {
-			return .{
-				.lambertian = .{
-					.albedo = albedo
-				}
-			};
-		}
-	};
-
-	pub const Metal = struct {
-		albedo: Vector3,
-
-		pub fn init(albedo: Color) Material {
-			return .{
-				.metal = .{
-					.albedo = albedo
-				}
-			};
-		}
-	};
-
-	pub const FuzzyMetal = struct {
-		albedo: Vector3,
-		fuzziness: f32,
-
-		pub fn init(albedo: Color, fuzziness: f32) Material {
-			return .{
-				.fuzzy_metal= .{
-					.albedo = albedo,
-					.fuzziness = fuzziness
-				}
-			};
-		}
-	};
-
-	lambertian: Lambertian,
-	metal: Metal,
-	fuzzy_metal: FuzzyMetal
 };
 
 pub const Sphere = struct {
@@ -107,30 +65,68 @@ pub const BodyList = struct {
 	}
 };
 
+fn refract(uv: Vector3, n: Vector3, eta_i_over_eta_t: f32) Vector3 {
+	const cos_theta = @min(
+		Vector3.dot(uv.opposite(), n),
+		1.0
+	);
+	const r_out_perpendicular: Vector3 = .scale(
+		.add(uv, .scale(n, cos_theta)),
+		eta_i_over_eta_t
+	);
+	const r_out_parallel: Vector3 = .scale(
+		n,
+		-sqrt(@abs(1 - r_out_perpendicular.magnitude()*r_out_perpendicular.magnitude()))
+	);
+	return .add(r_out_parallel, r_out_perpendicular);
+}
+
 pub fn scatterOnMaterial(material: *const Material, ray_in: Ray, record: HitRecord, random: *const std.Random) ?struct {Ray, Color} {
 	var scattered_ray: Ray = undefined;
 	var color_attenuation: Color = undefined;
 
 	switch (material.*) {
-		.lambertian => |l| {
+		.lambertian => |m| {
 			var scattered_direction: Vector3 = .add(record.normal, utils.randomUnitVector(random));
 			if (utils.closeToZero(scattered_direction)) scattered_direction = record.normal;
 			scattered_ray = Ray.init(record.hit_point, scattered_direction);
-			color_attenuation = l.albedo;
+			color_attenuation = m.albedo;
 		},
 		.metal => |m| {
 			const reflected: Vector3 = .reflect(ray_in.direction, record.normal);
 			scattered_ray = Ray.init(record.hit_point, reflected);
 			color_attenuation = m.albedo;
 		},
-		.fuzzy_metal => |f| {
+		.fuzzy_metal => |m| {
 			var reflected: Vector3 = .reflect(ray_in.direction, record.normal);
 			reflected = .add(
 				reflected.normalized(),
-				.scale(utils.randomUnitVector(random), f.fuzziness)
+				.scale(utils.randomUnitVector(random), m.fuzziness)
 			);
 			scattered_ray = Ray.init(record.hit_point, reflected);
-			color_attenuation = f.albedo;
+			color_attenuation = m.albedo;
+		},
+		.dielectric => |m| {
+			color_attenuation = .init(1, 1, 1);
+			const index = if (record.direction == .outward) 1/m.refractive_index
+				else m.refractive_index;
+			const normalized_direction = ray_in.direction.normalized();
+
+			const cos_theta = @min(
+				Vector3.dot(normalized_direction.opposite(), record.normal),
+				1.0
+			);
+			const sin_theta = sqrt(1 - cos_theta*cos_theta);
+			const cannot_refract = index * sin_theta > 1.0;
+			var direction: Vector3 = undefined;
+
+			if (cannot_refract or (m.getReflectance(cos_theta) > random.float(f32))) {
+				direction = Vector3.reflect(normalized_direction, record.normal);
+			} else {
+				direction = refract(normalized_direction, record.normal, index);
+			}
+
+			scattered_ray = .init(record.hit_point, direction);
 		}
 	}
 	return .{scattered_ray, color_attenuation};
