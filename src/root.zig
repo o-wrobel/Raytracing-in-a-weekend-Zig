@@ -12,9 +12,11 @@ const BodyList = body.BodyList;
 const Renderer = render.Renderer;
 
 pub const RenderConfig = render.Renderer.Config;
+pub const CameraConfig = render.Camera.Config;
 pub const Body = body.Sphere;
 pub const World = body.BodyList;
 pub const Material = body.Material;
+pub const Camera = render.Camera;
 
 pub var output_directory = std.fs.cwd();
 
@@ -72,7 +74,7 @@ fn writePixelsBMP(writer: *std.Io.Writer, pixels: PixelArray, width: u32, height
 	}
 }
 
-pub fn renderWorld(world: *const World, render_config: *const RenderConfig, allocator: std.mem.Allocator) !PixelArray {
+pub fn renderWorld(render_config: *const RenderConfig, world: *const World, camera: *const render.Camera, allocator: std.mem.Allocator) !PixelArray {
 	const renderer: Renderer = .init(render_config);
 
 	var seed: u64 = undefined;
@@ -83,7 +85,7 @@ pub fn renderWorld(world: *const World, render_config: *const RenderConfig, allo
 	const pixel_count = 3 * res_x * res_y;
 	const pixel_buffer = try allocator.alloc(Rgb, pixel_count);
 
-	try renderer.render(pixel_buffer, seed, world);
+	try renderer.render(pixel_buffer, seed, world, camera);
 	return pixel_buffer;
 }
 
@@ -131,9 +133,9 @@ pub fn writeRender(writer: *std.Io.Writer, allocator: std.mem.Allocator, pixel_a
 	try writer.flush();
 }
 
-pub fn renderToFile(filename: []const u8, allocator: std.mem.Allocator,  render_config: *const RenderConfig, world: *const World, format: ImageFormat) !void {
+pub fn renderToFile(filename: []const u8, allocator: std.mem.Allocator,  render_config: *const RenderConfig, world: *const World, camera: *const render.Camera, format: ImageFormat) !void {
 	std.log.info("Rendering Image...", .{});
-	const image = try renderWorld(world, render_config, allocator);
+	const image = try renderWorld(render_config, world, camera, allocator);
 	std.log.info("Image rendered successfully!", .{});
 
 	std.log.info("Saving render file...", .{});
@@ -156,8 +158,12 @@ test "BMP test" {
 	var world = try World.getTestWorld(test_allocator);
 	defer world.deinit(test_allocator);
 
+	const config = render.Renderer.test_config;
+	const camera_config: RayTracer.Camera.Config = .test_config;
+	const camera = RayTracer.Camera.init(config.image_width, config.image_height, &camera_config);
+
 	try RayTracer.setOutputDirectory("output/test-output");
-	try renderToFile("test_output_image.bmp", test_allocator, &render.Renderer.test_config, &world, .bmp);
+	try renderToFile("test_output_image.bmp", test_allocator, &render.Renderer.test_config, &world, &camera, .bmp);
 }
 
 test "PPM test" {
@@ -166,6 +172,10 @@ test "PPM test" {
 	var world = try World.getTestWorld(test_allocator);
 	defer world.deinit(test_allocator);
 
+	const config = render.Renderer.test_config;
+	const camera_config: RayTracer.Camera.Config = .test_config;
+	const camera = RayTracer.Camera.init(config.image_width, config.image_height, &camera_config);
+
 	try RayTracer.setOutputDirectory("output/test-output");
-	try renderToFile("test_output_image.ppm", test_allocator, &render.Renderer.test_config, &world, .ppm);
+	try renderToFile("test_output_image.ppm", test_allocator, &render.Renderer.test_config, &world, &camera, .ppm);
 }

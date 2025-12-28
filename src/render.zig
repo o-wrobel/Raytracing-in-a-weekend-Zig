@@ -13,13 +13,22 @@ const Sphere = body.Sphere;
 const Record = body.Record;
 const BodyList = body.BodyList;
 
-const Camera = struct {
-	center: Vector3,
-	position: Vector3,
-	focus_point: Vector3,
+pub const Camera = struct {
+	pub const Config = struct {
+		center_position: Vector3,
+		focus_point: Vector3,
+		vertical_fov: f32,
 
-	vertical_fov: f32,
-	focal_length: f32,
+		pub const test_config: Config = .{
+			.center_position = .init(-2, 2, 1),
+			.focus_point = .init(0, 0, -1),
+			.vertical_fov = 120
+		};
+	};
+
+
+	config: *const Config,
+
 	viewport_u: Vector3,
 	viewport_v: Vector3,
 
@@ -28,20 +37,18 @@ const Camera = struct {
 	v: Vector3,
 	w: Vector3,
 
-	pub fn init(image_width: u32, image_height: u32, vertical_fov: f32, position: Vector3, focus_point: Vector3) Camera {
+	pub fn init(image_width: u32, image_height: u32, config: *const Config) Camera {
 		const ratio: f32 = @as(f32, @floatFromInt(image_width)) / @as(f32, @floatFromInt(image_height));
 
-		const center: Vector3 = position;
-
-		const focal_length = Vector3.subtract(position, focus_point).magnitude();
-		const theta = std.math.degreesToRadians(vertical_fov);
+		const focal_length = Vector3.subtract(config.center_position, config.focus_point).magnitude();
+		const theta = std.math.degreesToRadians(config.vertical_fov);
 		const h = @tan(theta/2);
 
 		const viewport_height = 2*h*focal_length;
 		const viewport_width = viewport_height * ratio;
 
 		const v_up: Vector3 = .init(0, 1, 0);
-		const w = Vector3.subtract(position, focus_point).normalized();
+		const w = Vector3.subtract(config.center_position, config.focus_point).normalized();
 		const u = Vector3.cross(v_up, w);
 		const v = Vector3.cross(w, u);
 
@@ -49,11 +56,7 @@ const Camera = struct {
 		const viewport_v: Vector3 = .scale(v, -viewport_height);
 
 		return .{
-			.center = center,
-			.position = position,
-			.focus_point = focus_point,
-			.focal_length = focal_length,
-			.vertical_fov = vertical_fov,
+			.config = config,
 
 			.viewport_u = viewport_u,
 			.viewport_v = viewport_v,
@@ -64,27 +67,31 @@ const Camera = struct {
 		};
 	}
 
+	fn getFocalLength(self: *const Camera) f32 {
+		return Vector3.subtract(self.config.center_position, self.config.focus_point).magnitude();
+	}
+
 	fn getViewportUpperLeft(self: *const Camera) Vector3 {
 		const temp: Vector3 = .scale(.add(self.viewport_u, self.viewport_v), 0.5);
 		const viewport_upper_left: Vector3 = .subtract(
-			.subtract(self.center, .scale(self.w, self.focal_length)),
+			.subtract(self.config.center_position, .scale(self.w, self.getFocalLength())),
 			temp
 		);
 		return viewport_upper_left;
 	}
 
-	pub fn getRay(self: *const Camera, u: f32, v: f32) Ray {
+	pub fn castRay(self: *const Camera, u: f32, v: f32) Ray {
 		const temp1: Vector3 = .scale(self.viewport_u, u);
 		const temp2: Vector3 = .scale(self.viewport_v, v);
 
 		return Ray.init(
-			self.center,
+			self.config.center_position,
 			.subtract(
 				.add(
 					.add(temp1, temp2),
 					self.getViewportUpperLeft()
 				),
-				self.center
+				self.config.center_position
 			)
 		);
 	}
@@ -98,12 +105,12 @@ pub const Renderer = struct {
 		reflection_depth: u32
 	};
 
-	pub const test_config =Renderer.Config {
+	pub const test_config = Renderer.Config {
 		.image_width = 300,
 		.image_height = 150,
 		.samples_per_pixel = 10,
 		.reflection_depth = 50,
-};
+	};
 
 	const bg_color1: Vector3 = .init(1, 1, 1);
 	const bg_color2: Vector3 = .init(0.4, 0.7, 1);
@@ -111,13 +118,9 @@ pub const Renderer = struct {
 	const max_float = 1000000;
 
 	config_data: *const Config,
-	camera: Camera, // Move this to a parameter
 
 	pub fn init(config: *const Config) Renderer {
-		const camera_pos: Vector3 = .init(-2, 2, 1);
-		const camera_focus: Vector3 = .init(0, 0, -1);
 		return .{
-			.camera = .init(config.image_width, config.image_height, 120, camera_pos, camera_focus),
 			.config_data = config
 		};
 	}
@@ -161,7 +164,7 @@ pub const Renderer = struct {
 		}
 	}
 
-	pub fn render(self: *const Renderer, buffer: PixelArray, seed: u64, world: *const BodyList) !void {
+	pub fn render(self: *const Renderer, buffer: PixelArray, seed: u64, world: *const BodyList, camera: *const Camera) !void {
 		var prng = std.Random.DefaultPrng.init(seed);
 		const random = prng.random();
 
@@ -178,7 +181,7 @@ pub const Renderer = struct {
 					const u: f32 = (@as(f32, @floatFromInt(i)) + random.float(f32)) / @as(f32, @floatFromInt(nx));
 					const v: f32 = (@as(f32, @floatFromInt(j)) + random.float(f32)) / @as(f32, @floatFromInt(ny));
 
-					const ray = self.camera.getRay(u, v);
+					const ray = camera.castRay(u, v);
 					color = .add(color, colorFromRay(ray, self.config_data.reflection_depth, 0, world, &random));
 				}
 				color = .scale(color, 1/@as(f32, @floatFromInt(sample_count)));
