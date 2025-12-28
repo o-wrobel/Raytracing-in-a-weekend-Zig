@@ -75,22 +75,7 @@ fn writePixelsBMP(writer: *std.Io.Writer, pixels: PixelArray, width: u32, height
 	}
 }
 
-pub fn renderWorld(render_config: *const RenderConfig, scene: *const Scene, allocator: std.mem.Allocator) !PixelArray {
-	const renderer: Renderer = .init(render_config);
-
-	var seed: u64 = undefined;
-	try std.posix.getrandom(std.mem.asBytes(&seed));
-
-	const res_x = render_config.image_width;
-	const res_y = render_config.image_height;
-	const pixel_count = 3 * res_x * res_y;
-	const pixel_buffer = try allocator.alloc(Rgb, pixel_count);
-
-	try renderer.render(pixel_buffer, seed, scene);
-	return pixel_buffer;
-}
-
-pub fn writeRender(writer: *std.Io.Writer, allocator: std.mem.Allocator, pixel_array: PixelArray, res_x: u32, res_y: u32, format: ImageFormat) !void {
+pub fn writeImage(writer: *std.Io.Writer, allocator: std.mem.Allocator, pixel_array: PixelArray, res_x: u32, res_y: u32, format: ImageFormat) !void {
 	switch (format) {
 		.bmp => {
 			const bitmap_size = 3*res_y*(res_x + 1); // + 1 to account for padding
@@ -134,7 +119,22 @@ pub fn writeRender(writer: *std.Io.Writer, allocator: std.mem.Allocator, pixel_a
 	try writer.flush();
 }
 
-pub fn renderToFile(filename: []const u8, allocator: std.mem.Allocator,  render_config: *const RenderConfig, scene: *const Scene, format: ImageFormat) !void {
+pub fn renderWorld(render_config: *const RenderConfig, scene: *const Scene, allocator: std.mem.Allocator) !PixelArray {
+	const renderer: Renderer = .init(render_config);
+
+	var seed: u64 = undefined;
+	try std.posix.getrandom(std.mem.asBytes(&seed));
+
+	const res_x = render_config.image_width;
+	const res_y = render_config.image_height;
+	const pixel_count = 3 * res_x * res_y;
+	const pixel_buffer = try allocator.alloc(Rgb, pixel_count);
+
+	try renderer.render(scene, pixel_buffer, seed);
+	return pixel_buffer;
+}
+
+pub fn renderToFile(filename: []const u8, render_config: *const RenderConfig, scene: *const Scene, allocator: std.mem.Allocator, format: ImageFormat) !void {
 	std.log.info("Rendering Image...", .{});
 	const image = try renderWorld(render_config, scene, allocator);
 	std.log.info("Image rendered successfully!", .{});
@@ -149,7 +149,7 @@ pub fn renderToFile(filename: []const u8, allocator: std.mem.Allocator,  render_
 
 	var file_writer = file.writer(writer_buffer);
 
-	try writeRender(&file_writer.interface, allocator, image, render_config.image_width, render_config.image_height, format);
+	try writeImage(&file_writer.interface, allocator, image, render_config.image_width, render_config.image_height, format);
 	std.log.info("File Saved!", .{});
 }
 
@@ -163,10 +163,14 @@ test "BMP test" {
 	const camera_config: RayTracer.Camera.Config = .test_config;
 	const camera = RayTracer.Camera.init(config.image_width, config.image_height, &camera_config);
 
-	const scene: Scene = .init(&world, &camera);
+	const temp: Scene = .init(&world, &camera);
+	_ = temp;
+
+	var scene: Scene = try .getExampleScene(test_allocator, config.image_width, config.image_height);
+	defer scene.deinit(test_allocator);
 
 	try RayTracer.setOutputDirectory("output/test-output");
-	try renderToFile("test_output_image.bmp", test_allocator, &render.Renderer.test_config, &scene, .bmp);
+	try renderToFile("test_output_image.bmp", &render.Renderer.test_config, &scene, test_allocator, .bmp);
 }
 
 test "PPM test" {
@@ -180,5 +184,5 @@ test "PPM test" {
 	const camera = RayTracer.Camera.init(config.image_width, config.image_height, &camera_config);
 
 	try RayTracer.setOutputDirectory("output/test-output");
-	try renderToFile("test_output_image.ppm", test_allocator, &render.Renderer.test_config, &world, &camera, .ppm);
+	try renderToFile("test_output_image.ppm", &render.Renderer.test_config, &world, &camera, test_allocator, .ppm);
 }

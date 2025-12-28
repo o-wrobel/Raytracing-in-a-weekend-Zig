@@ -55,15 +55,10 @@ pub fn main() !void {
 
 	const config = args.render_config;
 
-	var world =  try RayTracer.World.getTestWorld(allocator);
-	defer world.deinit(allocator);
-
-	const camera_config: RayTracer.Camera.Config = .test_config;
-	const camera = RayTracer.Camera.init(config.image_width, config.image_height, &camera_config);
-
-	const scene: RayTracer.Scene = .init(&world, &camera);
+	var scene: RayTracer.Scene = .getExampleScene(allocator, config.image_width, config.image_height);
+	defer scene.deinit(allocator);
 
 	try RayTracer.setOutputDirectory("output");
 
-	try RayTracer.renderToFile(filename, allocator, &config, &scene, .bmp);
+	try RayTracer.renderToFile(filename, &config, &scene, allocator, .bmp);
 }

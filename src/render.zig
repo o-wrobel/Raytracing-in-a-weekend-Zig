@@ -67,6 +67,10 @@ pub const Camera = struct {
 		};
 	}
 
+	pub fn getExampleCamera(image_width: u32, image_height: u32) Camera {
+		return .init(image_width, image_height, &Config.test_config);
+	}
+
 	fn getFocalLength(self: *const Camera) f32 {
 		return Vector3.subtract(self.config.center_position, self.config.focus_point).magnitude();
 	}
@@ -79,8 +83,9 @@ pub const Camera = struct {
 		);
 		return viewport_upper_left;
 	}
+};
 
-	pub fn castRay(self: *const Camera, u: f32, v: f32) Ray {
+pub fn castRay(self: *const Camera, u: f32, v: f32) Ray {
 		const temp1: Vector3 = .scale(self.viewport_u, u);
 		const temp2: Vector3 = .scale(self.viewport_v, v);
 
@@ -95,16 +100,27 @@ pub const Camera = struct {
 			)
 		);
 	}
-};
 
 pub const Scene = struct {
-	camera: *const Camera,
-	world: *const World,
+	camera: Camera,
+	world: World,
 
 	pub fn init(world: *const World, camera: *const Camera) Scene {
 		return .{
-			.world = world,
-			.camera = camera
+			.world = world.*,
+			.camera = camera.*
+		};
+	}
+
+	pub fn deinit(self: *Scene, allocator: std.mem.Allocator) void {
+		self.world.deinit(allocator);
+	}
+
+	pub fn getExampleScene(allocator: std.mem.Allocator, image_width: u32, image_height: u32) !Scene {
+		const world = try World.getTestWorld(allocator);
+		return .{
+			.camera = Camera.getExampleCamera(image_width, image_height),
+			.world = world
 		};
 	}
 };
@@ -135,6 +151,42 @@ pub const Renderer = struct {
 		return .{
 			.config_data = config
 		};
+	}
+
+	pub fn render(self: *const Renderer, scene: *const Scene, buffer: PixelArray, seed: u64) !void {
+		var prng = std.Random.DefaultPrng.init(seed);
+		const random = prng.random();
+
+		const nx = self.config_data.image_width;
+		const ny = self.config_data.image_height;
+		const sample_count = self.config_data.samples_per_pixel;
+
+		const camera = scene.camera;
+		const world = scene.world;
+
+		var pixel_index: u64 = 0;
+		for (0..ny) |j| {
+			for (0..nx) |i| {
+				var color: Vector3 = .init(0, 0, 0);
+
+				for (0..self.config_data.samples_per_pixel) |_| {
+					const u: f32 = (@as(f32, @floatFromInt(i)) + random.float(f32)) / @as(f32, @floatFromInt(nx));
+					const v: f32 = (@as(f32, @floatFromInt(j)) + random.float(f32)) / @as(f32, @floatFromInt(ny));
+
+					const ray = castRay(&camera, u, v);
+					color = .add(color, colorFromRay(ray, self.config_data.reflection_depth, 0, &world, &random));
+				}
+				color = .scale(color, 1/@as(f32, @floatFromInt(sample_count)));
+
+				const r = linearToGamma(color.x);
+				const g = linearToGamma(color.y);
+				const b = linearToGamma(color.z);
+
+				const rgb = toRGB(.init(r, g, b));
+				buffer[pixel_index] = rgb;
+				pixel_index += 1;
+			}
+		}
 	}
 
 	fn colorFromRay(ray: Ray, max_depth: u32, current_depth: u32, world: *const World, random: *const std.Random) Vector3 {
@@ -173,42 +225,6 @@ pub const Renderer = struct {
 			const normalized_direction: Vector3 = .normalized(ray.direction);
 			const t = (normalized_direction.y + 1.0) / 2; // y normalized to (0; 1)
 			return lerp(bg_color1, bg_color2, t);
-		}
-	}
-
-	pub fn render(self: *const Renderer, buffer: PixelArray, seed: u64, scene: *const Scene) !void {
-		var prng = std.Random.DefaultPrng.init(seed);
-		const random = prng.random();
-
-		const nx = self.config_data.image_width;
-		const ny = self.config_data.image_height;
-		const sample_count = self.config_data.samples_per_pixel;
-
-		const camera = scene.camera;
-		const world = scene.world;
-
-		var pixel_index: u64 = 0;
-		for (0..ny) |j| {
-			for (0..nx) |i| {
-				var color: Vector3 = .init(0, 0, 0);
-
-				for (0..self.config_data.samples_per_pixel) |_| {
-					const u: f32 = (@as(f32, @floatFromInt(i)) + random.float(f32)) / @as(f32, @floatFromInt(nx));
-					const v: f32 = (@as(f32, @floatFromInt(j)) + random.float(f32)) / @as(f32, @floatFromInt(ny));
-
-					const ray = camera.castRay(u, v);
-					color = .add(color, colorFromRay(ray, self.config_data.reflection_depth, 0, world, &random));
-				}
-				color = .scale(color, 1/@as(f32, @floatFromInt(sample_count)));
-
-				const r = linearToGamma(color.x);
-				const g = linearToGamma(color.y);
-				const b = linearToGamma(color.z);
-
-				const rgb = toRGB(.init(r, g, b));
-				buffer[pixel_index] = rgb;
-				pixel_index += 1;
-			}
 		}
 	}
 
