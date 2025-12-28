@@ -29,12 +29,15 @@ const test_bodies = blk: {
 
 	const ground = body.Material.Lambertian.init(.init(0.3, 0.9, 0.1));
 	const mirror = body.Material.Metal.init(.init(0.7, 0.7, 0.7));
+	const fuzzy_mirror = body.Material.FuzzyMetal.init(.init(0.7, 0.7, 0.7), 0.3);
 	const red_smooth = body.Material.Lambertian.init(.init(1, 0, 0));
 	const sky_blue_smooth = body.Material.Lambertian.init(.init(0.5, 0.5, 1));
 	const blue_steel = body.Material.Metal.init(.init(0.3, 0.3, 1));
 
+	_ = mirror;
+
 	const sphere1 = Body.init(.init(0, -100.5, -1), 100, &ground);
-	const sphere2 = Body.init(.init(1, 0, -1.2), 0.5, &mirror);
+	const sphere2 = Body.init(.init(1, 0, -1.2), 0.5, &fuzzy_mirror);
 	const sphere3 = Body.init(.init(-1.2, 0, -0.9), 0.5, &blue_steel);
 	const sphere4 = Body.init(.init(-0.3, 1.6, -5), 2, &sky_blue_smooth);
 	const sphere5 = Body.init(.init(0.3, 0.35, -0.8), 0.2, &red_smooth);
@@ -167,21 +170,22 @@ pub fn writeRender(writer: *std.Io.Writer, allocator: std.mem.Allocator, pixel_a
 }
 
 pub fn renderToFile(filename: []const u8, allocator: std.mem.Allocator,  render_config: *const RenderConfig, world: *const World, format: ImageFormat) !void {
-	var file = try output_directory.createFile(filename, .{});
-
 	std.log.info("Rendering Image...", .{});
 	const image = try renderWorld(world, render_config, allocator);
 	std.log.info("Image rendered successfully!", .{});
 
 	std.log.info("Saving render file...", .{});
+	var file = try output_directory.createFile(filename, .{});
+
 	const buffer_size = getBufferSize(render_config.image_width, render_config.image_height);
+
 	const writer_buffer = try allocator.alloc(u8, buffer_size);
+	defer allocator.free(writer_buffer);
+
 	var file_writer = file.writer(writer_buffer);
 
 	try writeRender(&file_writer.interface, allocator, image, render_config.image_width, render_config.image_height, format);
 	std.log.info("File Saved!", .{});
-
-	allocator.free(writer_buffer);
 }
 
 test "BMP test" {

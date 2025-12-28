@@ -55,8 +55,23 @@ pub const Material = union (enum) {
 		}
 	};
 
+	pub const FuzzyMetal = struct {
+		albedo: Vector3,
+		fuzziness: f32,
+
+		pub fn init(albedo: Color, fuzziness: f32) Material {
+			return .{
+				.fuzzy_metal= .{
+					.albedo = albedo,
+					.fuzziness = fuzziness
+				}
+			};
+		}
+	};
+
 	lambertian: Lambertian,
 	metal: Metal,
+	fuzzy_metal: FuzzyMetal
 };
 
 pub const Sphere = struct {
@@ -107,6 +122,15 @@ pub fn scatterOnMaterial(material: *const Material, ray_in: Ray, record: HitReco
 			const reflected: Vector3 = .reflect(ray_in.direction, record.normal);
 			scattered_ray = Ray.init(record.hit_point, reflected);
 			color_attenuation = m.albedo;
+		},
+		.fuzzy_metal => |f| {
+			var reflected: Vector3 = .reflect(ray_in.direction, record.normal);
+			reflected = .add(
+				reflected.normalized(),
+				.scale(utils.randomUnitVector(random), f.fuzziness)
+			);
+			scattered_ray = Ray.init(record.hit_point, reflected);
+			color_attenuation = f.albedo;
 		}
 	}
 	return .{scattered_ray, color_attenuation};
