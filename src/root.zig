@@ -3,6 +3,7 @@ const std = @import("std");
 const utils = @import("utils.zig");
 const body = @import("body.zig");
 const render = @import("render.zig");
+const Dir = std.fs.Dir;
 
 const Rgb = render.Rgb;
 const PixelArray = render.PixelArray;
@@ -15,7 +16,7 @@ pub const Body = body.Sphere;
 pub const World = body.BodyList;
 pub const Material = body.Material;
 
-pub var output_directory = undefined;
+pub var output_directory = std.fs.cwd();
 
 pub const test_render_config = RenderConfig{
 	.image_width = 300,
@@ -52,6 +53,10 @@ const ImageFormat = enum {
 	ppm,
 	bmp,
 };
+
+pub fn setOutputDirectory(directory_in_cwd: []const u8) Dir.OpenError!void {
+	output_directory = try output_directory.openDir(directory_in_cwd, .{});
+}
 
 pub fn getTestWorld(allocator: std.mem.Allocator) !World {
 	return World.init(test_bodies, allocator);
@@ -162,7 +167,7 @@ pub fn writeRender(writer: *std.Io.Writer, allocator: std.mem.Allocator, pixel_a
 }
 
 pub fn renderToFile(filename: []const u8, allocator: std.mem.Allocator,  render_config: *const RenderConfig, world: *const World, format: ImageFormat) !void {
-	var file = try std.fs.cwd().createFile(filename, .{});
+	var file = try output_directory.createFile(filename, .{});
 
 	std.log.info("Rendering Image...", .{});
 	const image = try renderWorld(world, render_config, allocator);
@@ -183,14 +188,18 @@ test "BMP test" {
 	const test_allocator = std.testing.allocator;
 
 	var world = try getTestWorld(test_allocator);
+	defer world.deinit(test_allocator);
+
+	try RayTracer.setOutputDirectory("output/test-output");
 	try renderToFile("test_output_image.bmp", test_allocator, &test_render_config, &world, .bmp);
-	world.deinit(test_allocator);
 }
 
 test "PPM test" {
 	const test_allocator = std.testing.allocator;
 
 	var world = try getTestWorld(test_allocator);
+	defer world.deinit(test_allocator);
+
+	try RayTracer.setOutputDirectory("output/test-output");
 	try renderToFile("test_output_image.ppm", test_allocator, &test_render_config, &world, .ppm);
-	world.deinit(test_allocator);
 }

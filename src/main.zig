@@ -6,14 +6,16 @@ pub fn main() !void {
 	const allocator = debug_allocator.allocator();
 
 	const config: RayTracer.RenderConfig = .{
-		.image_width = 800,
-		.image_height = 450,
+		.image_width = 200,
+		.image_height = 100,
 		.reflection_depth = 50,
 		.samples_per_pixel = 200
 	};
 
 	var world =  try RayTracer.getTestWorld(allocator);
-	world.deinit(allocator);
+	defer world.deinit(allocator);
 
-	try RayTracer.renderToFile("output_image.bmp", allocator, &config, &world, .bmp);
+	try RayTracer.setOutputDirectory("output");
+
+	try RayTracer.renderToFile("test.bmp", allocator, &config, &world, .bmp);
 }
