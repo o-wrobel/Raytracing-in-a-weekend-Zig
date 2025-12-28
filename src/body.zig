@@ -11,11 +11,11 @@ pub const Body = Sphere;
 pub const World = BodyList;
 
 pub const test_bodies = blk: {
-
 	const ground = Material.Lambertian.init(.init(0.3, 0.9, 0.1));
 	const mirror = Material.Metal.init(.init(0.7, 0.7, 0.7));
 	const fuzzy_mirror = Material.FuzzyMetal.init(.init(0.7, 0.7, 0.7), 0.3);
 	const red_smooth = Material.Lambertian.init(.init(1, 0, 0));
+	const red_fuzzy_metal = Material.FuzzyMetal.init(.init(1, 0, 0), 0.4);
 	const sky_blue_smooth = Material.Lambertian.init(.init(0.5, 0.5, 1));
 	const blue_steel = Material.Metal.init(.init(0.3, 0.3, 1));
 	const glass = Material.Dielectric.init(1.5);
@@ -23,25 +23,25 @@ pub const test_bodies = blk: {
 
 	_ = mirror;
 	_ = red_smooth;
+	_ = fuzzy_mirror;
 
 	const sphere1 = Body.init(.init(0, -100.5, -1), 100, &ground);
-	const sphere2 = Body.init(.init(1, 0, -1.2), 0.5, &fuzzy_mirror);
+	const sphere2 = Body.init(.init(1, 0, -1.2), 0.5, &red_fuzzy_metal);
 	const sphere3 = Body.init(.init(-1.2, 0, -0.9), 0.5, &blue_steel);
 	const sphere4 = Body.init(.init(-0.3, 1.6, -5), 2, &sky_blue_smooth);
-	const sphere5 = Body.init(.init(0.3, 0.35, -0.8), 0.3, &glass);
-	const glass_bubble = Body.init(.init(0.3, 0.35, -0.8), 0.2, &bubble);
+	const glass_outer = Body.init(.init(0.3, 0.35, -0.8), 0.3, &glass);
+	const glass_bubble = Body.init(.init(0.3, 0.35, -0.8), 0.24, &bubble);
 
 	const spheres = [_]*const Body{
 		&sphere1,
 		&sphere2,
 		&sphere3,
 		&sphere4,
-		&sphere5,
+		&glass_outer,
 		&glass_bubble
 	};
 	break :blk &spheres;
 };
-
 
 const HitRecord = struct {
 	const FaceDirection = enum {outward, inward};
