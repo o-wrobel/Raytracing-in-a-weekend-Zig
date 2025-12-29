@@ -1,129 +1,17 @@
 const std = @import("std");
 const utils = @import("utils.zig");
 const body = @import("body.zig");
+const scn = @import("scene.zig");
 
 const sqrt = std.math.sqrt;
 const getRatio = utils.simplify;
 
 pub const Rgb = [3]u8;
-pub const PixelArray = []Rgb;
+pub const Camera = scn.Camera;
+pub const Scene = scn.Scene;
 const Vector3 = utils.Vector3;
 const Ray = utils.Ray;
-const Sphere = body.Sphere;
-const Record = body.Record;
 const World = body.BodyList;
-
-pub const Camera = struct {
-	pub const Config = struct {
-		center_position: Vector3,
-		focus_point: Vector3,
-		vertical_fov: f32,
-
-		pub const test_config: Config = .{
-			.center_position = .init(-2, 2, 1),
-			.focus_point = .init(0, 0, -1),
-			.vertical_fov = 60
-		};
-	};
-
-	config: *const Config,
-
-	// Camera frame vectors
-	viewport_u: Vector3,
-	viewport_v: Vector3,
-
-	// Camera view basis vectors:
-	u: Vector3,
-	v: Vector3,
-	w: Vector3,
-
-	pub fn init(image_width: u32, image_height: u32, config: *const Config) Camera {
-		const ratio: f32 = @as(f32, @floatFromInt(image_width)) / @as(f32, @floatFromInt(image_height));
-
-		const focal_length = Vector3.subtract(config.center_position, config.focus_point).magnitude();
-		const theta = std.math.degreesToRadians(config.vertical_fov);
-		const h = @tan(theta/2);
-
-		const viewport_height = 2*h*focal_length;
-		const viewport_width = viewport_height * ratio;
-
-		const v_up: Vector3 = .init(0, 1, 0);
-		const w = Vector3.subtract(config.center_position, config.focus_point).normalized();
-		const u = Vector3.cross(v_up, w);
-		const v = Vector3.cross(w, u);
-
-		const viewport_u: Vector3 = .scale(u, viewport_width);
-		const viewport_v: Vector3 = .scale(v, -viewport_height);
-
-		return .{
-			.config = config,
-
-			.viewport_u = viewport_u,
-			.viewport_v = viewport_v,
-
-			.u = u,
-			.v = v,
-			.w = w
-		};
-	}
-
-	pub fn getExampleCamera(image_width: u32, image_height: u32) Camera {
-		return .init(image_width, image_height, &Config.test_config);
-	}
-
-	fn getFocalLength(self: *const Camera) f32 {
-		return Vector3.subtract(self.config.center_position, self.config.focus_point).magnitude();
-	}
-
-	fn getViewportUpperLeft(self: *const Camera) Vector3 {
-		const temp: Vector3 = .scale(.add(self.viewport_u, self.viewport_v), 0.5);
-		const viewport_upper_left: Vector3 = .subtract(
-			.subtract(self.config.center_position, .scale(self.w, self.getFocalLength())),
-			temp
-		);
-		return viewport_upper_left;
-	}
-};
-
-pub fn castRay(self: *const Camera, u: f32, v: f32) Ray {
-		const temp1: Vector3 = .scale(self.viewport_u, u);
-		const temp2: Vector3 = .scale(self.viewport_v, v);
-
-		return Ray.init(
-			self.config.center_position,
-			.subtract(
-				.add(
-					.add(temp1, temp2),
-					self.getViewportUpperLeft()
-				),
-				self.config.center_position
-			)
-		);
-	}
-
-pub const Scene = struct {
-	camera: Camera,
-	world: World,
-
-	pub fn init(world: *const World, camera: *const Camera) Scene {
-		return .{
-			.world = world.*,
-			.camera = camera.*
-		};
-	}
-
-	pub fn deinit(self: *Scene, allocator: std.mem.Allocator) void {
-		self.world.deinit(allocator);
-	}
-
-	pub fn getExampleScene(allocator: std.mem.Allocator, image_width: u32, image_height: u32) !Scene {
-		const world = try World.getTestWorld(allocator);
-		return .{
-			.camera = Camera.getExampleCamera(image_width, image_height),
-			.world = world
-		};
-	}
-};
 
 pub const Renderer = struct {
 	pub const Config = struct {
@@ -145,15 +33,15 @@ pub const Renderer = struct {
 
 	const max_float = 1000000;
 
-	config_data: *const Config,
+	config_data: Config,
 
-	pub fn init(config: *const Config) Renderer {
+	pub fn init(config: Config) Renderer {
 		return .{
 			.config_data = config
 		};
 	}
 
-	pub fn render(self: *const Renderer, scene: *const Scene, buffer: PixelArray, seed: u64) !void {
+	pub fn render(self: *const Renderer, scene: *const Scene, buffer: []Rgb, seed: u64) !void {
 		var prng = std.Random.DefaultPrng.init(seed);
 		const random = prng.random();
 
@@ -228,25 +116,41 @@ pub const Renderer = struct {
 		}
 	}
 
-	fn lerp(color1: Vector3, color2: Vector3, t: f32) Vector3 {
-		// Linear interpolation (LERP) between two given colors
-		// A lerp is always of the form:
-		// 'blended_value = (1-t)*start_value + t*end_value', where t = (0; 1)
-		return .add(
-			.scale(color1, (1 - t)),
-			.scale(color2, t)
+	fn castRay(camera: *const Camera, u: f32, v: f32) Ray {
+		const temp1: Vector3 = .scale(camera.viewport_u, u);
+		const temp2: Vector3 = .scale(camera.viewport_v, v);
+
+		return Ray.init(
+			camera.center_position,
+			.subtract(
+				.add(
+					.add(temp1, temp2),
+					camera.getViewportUpperLeft()
+				),
+				camera.center_position
+			)
 		);
 	}
-
-	fn toRGB(color: Vector3) [3]u8 {
-		return .{
-			@intFromFloat(color.x * 255.999),
-			@intFromFloat(color.y * 255.999),
-			@intFromFloat(color.z * 255.999),
-		};
-	}
-
-	fn linearToGamma(linear_component: f32) f32 {
-		return if (linear_component > 0) sqrt(linear_component) else 0;
-	}
 };
+
+fn lerp(color1: Vector3, color2: Vector3, t: f32) Vector3 {
+	// Linear interpolation (LERP) between two given colors
+	// A lerp is always of the form:
+	// 'blended_value = (1-t)*start_value + t*end_value', where t = (0; 1)
+	return .add(
+		.scale(color1, (1 - t)),
+		.scale(color2, t)
+	);
+}
+
+fn toRGB(color: Vector3) [3]u8 {
+	return .{
+		@intFromFloat(color.x * 255.999),
+		@intFromFloat(color.y * 255.999),
+		@intFromFloat(color.z * 255.999),
+	};
+}
+
+fn linearToGamma(linear_component: f32) f32 {
+	return if (linear_component > 0) sqrt(linear_component) else 0;
+}

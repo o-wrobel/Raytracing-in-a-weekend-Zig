@@ -1,0 +1,112 @@
+const std = @import("std");
+const utils = @import("utils.zig");
+const body = @import("body.zig");
+
+const sqrt = std.math.sqrt;
+const getRatio = utils.simplify;
+
+const Vector3 = utils.Vector3;
+const Ray = utils.Ray;
+const Sphere = body.Sphere;
+const World = body.BodyList;
+
+pub const Camera = struct {
+	pub const Config = struct {
+		center_position: Vector3,
+		focus_point: Vector3,
+		vertical_fov: f32,
+	};
+
+	// Config
+	center_position: Vector3,
+	focus_point: Vector3,
+	vertical_fov: f32,
+
+	// Camera frame vectors
+	viewport_u: Vector3,
+	viewport_v: Vector3,
+
+	// Camera view basis vectors:
+	u: Vector3,
+	v: Vector3,
+	w: Vector3,
+
+	pub fn init(config: Config, aspect_ratio: f32) Camera {
+		const focal_length = Vector3.subtract(config.center_position, config.focus_point).magnitude();
+		const theta = std.math.degreesToRadians(config.vertical_fov);
+		const h = @tan(theta/2);
+
+		const viewport_height = 2*h*focal_length;
+		const viewport_width = viewport_height * aspect_ratio;
+
+		const v_up: Vector3 = .init(0, 1, 0);
+		const w = Vector3.subtract(config.center_position, config.focus_point).normalized();
+		const u = Vector3.cross(v_up, w);
+		const v = Vector3.cross(w, u);
+
+		const viewport_u: Vector3 = .scale(u, viewport_width);
+		const viewport_v: Vector3 = .scale(v, -viewport_height);
+
+		return .{
+			.center_position = config.center_position,
+			.focus_point = config.focus_point,
+			.vertical_fov = config.vertical_fov,
+
+			.viewport_u = viewport_u,
+			.viewport_v = viewport_v,
+
+			.u = u,
+			.v = v,
+			.w = w
+		};
+	}
+
+	pub fn getExampleCamera(aspect_ratio: f32) Camera {
+		return .init(
+			.{
+				.center_position = .init(-2, 2, 1),
+				.focus_point = .init(0, 0, -1),
+				.vertical_fov = 40
+			},
+			aspect_ratio
+		);
+	}
+
+	inline fn getFocalLength(self: *const Camera) f32 {
+		return Vector3.subtract(self.center_position, self.focus_point).magnitude();
+	}
+
+	pub inline fn getViewportUpperLeft(self: *const Camera) Vector3 {
+		const temp: Vector3 = .scale(.add(self.viewport_u, self.viewport_v), 0.5);
+		const viewport_upper_left: Vector3 = .subtract(
+			.subtract(self.center_position, .scale(self.w, self.getFocalLength())),
+			temp
+		);
+		return viewport_upper_left;
+	}
+};
+
+pub const Scene = struct {
+	camera: Camera,
+	world: World,
+
+	pub fn init(world: World, camera: Camera) Scene {
+		return .{
+			.world = world,
+			.camera = camera
+		};
+	}
+
+	pub fn deinit(self: *Scene, allocator: std.mem.Allocator) void {
+		self.world.deinit(allocator);
+	}
+
+	pub fn getExampleScene(image_width: u32, image_height: u32, allocator: std.mem.Allocator) !Scene {
+		const world = try World.getTestWorld(allocator);
+		const aspect_ratio: f32 = @as(f32, @floatFromInt(image_width)) / @as(f32, @floatFromInt(image_height));
+		return .{
+			.camera = Camera.getExampleCamera(aspect_ratio),
+			.world = world
+		};
+	}
+};

@@ -3,12 +3,9 @@ const std = @import("std");
 const utils = @import("utils.zig");
 const body = @import("body.zig");
 const render = @import("render.zig");
-const Dir = std.fs.Dir;
 
 const Rgb = render.Rgb;
-const PixelArray = render.PixelArray;
 
-const BodyList = body.BodyList;
 const Renderer = render.Renderer;
 
 pub const RenderConfig = render.Renderer.Config;
@@ -34,9 +31,9 @@ const ImageFile = union (ImageFormat) {
 	pub const Bmp = struct {
 		image_width: u32,
 		image_height: u32,
-		pixels: PixelArray,
+		pixels: []Rgb,
 
-		pub fn init(pixels: PixelArray, width: u32, height: u32) ImageFile {
+		pub fn init(pixels: []Rgb, width: u32, height: u32) ImageFile {
 			return .{
 				.bmp = .{
 					.image_width = width,
@@ -123,9 +120,9 @@ const ImageFile = union (ImageFormat) {
 	pub const Ppm = struct {
 		image_width: usize,
 		image_height: usize,
-		pixels: PixelArray,
+		pixels: []Rgb,
 
-		pub fn init(image_width: usize, image_height: usize, pixels: PixelArray) ImageFile {
+		pub fn init(image_width: usize, image_height: usize, pixels: []Rgb) ImageFile {
 			return .{
 				.ppm = .{
 					.image_width = image_width,
@@ -170,7 +167,7 @@ pub fn getWriterBufferSize(resolution_x: u32, resolution_y: u32) u64 { // TODO: 
 	return header_size + resolution_x*resolution_y * pixel_size;
 }
 
-pub fn writeImage(writer: *std.Io.Writer, pixel_array: PixelArray, res_x: u32, res_y: u32, format: ImageFormat) !void {
+pub fn writeImage(writer: *std.Io.Writer, pixel_array: []Rgb, res_x: u32, res_y: u32, format: ImageFormat) !void {
 	switch (format) {
 		.bmp => {
 			var bmp_file: ImageFile = ImageFile.Bmp.init(pixel_array, res_x, res_y);
@@ -184,7 +181,7 @@ pub fn writeImage(writer: *std.Io.Writer, pixel_array: PixelArray, res_x: u32, r
 	try writer.flush();
 }
 
-pub fn renderWorld(render_config: *const RenderConfig, scene: *const Scene, allocator: std.mem.Allocator) !PixelArray {
+pub fn renderWorld(render_config: RenderConfig, scene: *const Scene, allocator: std.mem.Allocator) ![]Rgb{
 	const renderer: Renderer = .init(render_config);
 
 	var seed: u64 = undefined;
@@ -201,7 +198,7 @@ pub fn renderWorld(render_config: *const RenderConfig, scene: *const Scene, allo
 
 pub fn renderToFile(filename: []const u8, scene: *const Scene, args: Args, allocator: std.mem.Allocator) !void {
 	std.log.info("Rendering Image...", .{});
-	const image = try renderWorld(&args.render_config, scene, allocator);
+	const image = try renderWorld(args.render_config, scene, allocator);
 	defer allocator.free(image);
 	std.log.info("Image rendered successfully!", .{});
 
@@ -247,7 +244,7 @@ test "BMP test" {
 
 	const config = render.Renderer.test_config;
 
-	var scene: Scene = try .getExampleScene(test_allocator, config.image_width, config.image_height);
+	var scene: Scene = try .getExampleScene(config.image_width, config.image_height, test_allocator);
 	defer scene.deinit(test_allocator);
 
 	try renderToFile(
@@ -266,7 +263,7 @@ test "PPM test" {
 
 	const config = render.Renderer.test_config;
 
-	var scene: Scene = try .getExampleScene(test_allocator, config.image_width, config.image_height);
+	var scene: Scene = try .getExampleScene(config.image_width, config.image_height, test_allocator);
 	defer scene.deinit(test_allocator);
 
 	try renderToFile(

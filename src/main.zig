@@ -55,7 +55,7 @@ pub fn main() !void {
 
 	const config = args.render_config;
 
-	var scene: RayTracer.Scene = try .getExampleScene(allocator, config.image_width, config.image_height);
+	var scene: RayTracer.Scene = try .getExampleScene(config.image_width, config.image_height, allocator);
 	defer scene.deinit(allocator);
 
 	try RayTracer.renderToFile(
