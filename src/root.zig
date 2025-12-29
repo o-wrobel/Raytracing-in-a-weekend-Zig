@@ -26,13 +26,13 @@ const ImageFormat = enum {
 	ppm,
 };
 
-const ImageFormat2 = union (ImageFormat) {
+const ImageFile = union (ImageFormat) {
 	pub const Bmp = struct {
 		image_width: u32,
 		image_height: u32,
 		pixels: PixelArray,
 
-		pub fn init(pixels: PixelArray, width: u32, height: u32) ImageFormat2 {
+		pub fn init(pixels: PixelArray, width: u32, height: u32) ImageFile {
 			return .{
 				.bmp = .{
 					.image_width = width,
@@ -120,53 +120,67 @@ const ImageFormat2 = union (ImageFormat) {
 		image_width: usize,
 		image_height: usize,
 		pixels: PixelArray,
+
+		pub fn init(image_width: usize, image_height: usize, pixels: PixelArray) ImageFile {
+			return .{
+				.ppm = .{
+					.image_width = image_width,
+					.image_height = image_height,
+					.pixels = pixels
+				}
+			};
+		}
+
+		pub fn write(self: *const Ppm, writer: *std.Io.Writer) !void {
+			try writer.print("P3\n{} {}\n255\n", .{self.image_width, self.image_height});
+			try self.writePixelsPPM(writer);
+		}
+
+		fn writePixelsPPM(self: *const Ppm, writer: *std.Io.Writer) !void {
+			const pixels = self.pixels;
+			for (pixels) |pixel| {
+				try writer.print("{} {} {}\n", .{pixel[0], pixel[1], pixel[2]});
+			}
+		}
 	};
 
 	bmp: Bmp,
 	ppm: Ppm,
 
-	pub fn write(self: *const ImageFormat2, writer: *std.Io.Writer) !void {
+
+	pub fn write(self: *const ImageFile, writer: *std.Io.Writer) !void {
 		switch (self.*) {
 			.bmp => |*temp| {
 				try temp.write(writer);
 			},
-			else => {
-
+			.ppm => |*temp| {
+				try temp.write(writer);
 			}
 		}
 	}
 };
 
-pub fn setOutputDirectory(directory_in_cwd: []const u8) Dir.OpenError!void {
+pub fn setOutputDirectory(directory_in_cwd: []const u8) Dir.OpenError!void { // TODO: change this cuz tests don't work
 	output_directory = try output_directory.openDir(directory_in_cwd, .{});
 }
 
-pub fn getBufferSize(resolution_x: u32, resolution_y: u32) u64 {
+pub fn getWriterBufferSize(resolution_x: u32, resolution_y: u32) u64 { // TODO: needs to be changed
 	const header_size = 9 + std.math.log10(resolution_x) + std.math.log10(resolution_y);
 	const pixel_size = 4*3;
 	return header_size + resolution_x*resolution_y * pixel_size;
 }
 
-fn writePixelsPPM(writer: *std.Io.Writer, pixels: PixelArray) !void {
-	for (pixels) |pixel| {
-		try writer.print("{} {} {}\n", .{pixel[0], pixel[1], pixel[2]});
-	}
-}
-
-pub fn writeImage(writer: *std.Io.Writer, allocator: std.mem.Allocator, pixel_array: PixelArray, res_x: u32, res_y: u32, format: ImageFormat) !void {
+pub fn writeImage(writer: *std.Io.Writer, pixel_array: PixelArray, res_x: u32, res_y: u32, format: ImageFormat) !void {
 	switch (format) {
 		.bmp => {
-			var bmp_file: ImageFormat2 = ImageFormat2.Bmp.init(pixel_array, res_x, res_y);
+			var bmp_file: ImageFile = ImageFile.Bmp.init(pixel_array, res_x, res_y);
 			try bmp_file.write(writer);
 		},
 		.ppm => {
-			try writer.print("P3\n{} {}\n255\n", .{res_x, res_y});
-
-			// Write pixels
-			try writePixelsPPM(writer, pixel_array);
+			const ppm_file = ImageFile.Ppm.init(res_x, res_y, pixel_array);
+			try ppm_file.write(writer);
 		},
 	}
-	allocator.free(pixel_array);
 	try writer.flush();
 }
 
@@ -188,19 +202,39 @@ pub fn renderWorld(render_config: *const RenderConfig, scene: *const Scene, allo
 pub fn renderToFile(filename: []const u8, render_config: *const RenderConfig, scene: *const Scene, allocator: std.mem.Allocator, format: ImageFormat) !void {
 	std.log.info("Rendering Image...", .{});
 	const image = try renderWorld(render_config, scene, allocator);
+	defer allocator.free(image);
 	std.log.info("Image rendered successfully!", .{});
 
 	std.log.info("Saving render file...", .{});
 	var file = try output_directory.createFile(filename, .{});
 
-	const buffer_size = getBufferSize(render_config.image_width, render_config.image_height);
+	const buffer_size = getWriterBufferSize(render_config.image_width, render_config.image_height);
 
 	const writer_buffer = try allocator.alloc(u8, buffer_size);
 	defer allocator.free(writer_buffer);
 
 	var file_writer = file.writer(writer_buffer);
 
-	try writeImage(&file_writer.interface, allocator, image, render_config.image_width, render_config.image_height, format);
+	// Write
+	switch (format) {
+		.bmp => {
+			var bmp_file: ImageFile = ImageFile.Bmp.init(
+				image,
+				render_config.image_width,
+				render_config.image_height
+			);
+			try bmp_file.write(&file_writer.interface);
+		},
+		.ppm => {
+			const ppm_file = ImageFile.Ppm.init(
+				render_config.image_width,
+				render_config.image_height,
+				image
+			);
+			try ppm_file.write(&file_writer.interface);
+		},
+	}
+	try file_writer.interface.flush();
 	std.log.info("File Saved!", .{});
 }
 
@@ -227,13 +261,11 @@ test "BMP test" {
 test "PPM test" {
 	const test_allocator = std.testing.allocator;
 
-	var world = try World.getTestWorld(test_allocator);
-	defer world.deinit(test_allocator);
-
 	const config = render.Renderer.test_config;
-	const camera_config: RayTracer.Camera.Config = .test_config;
-	const camera = RayTracer.Camera.init(config.image_width, config.image_height, &camera_config);
+
+	var scene: Scene = try .getExampleScene(test_allocator, config.image_width, config.image_height);
+	defer scene.deinit(test_allocator);
 
 	try RayTracer.setOutputDirectory("output/test-output");
-	try renderToFile("test_output_image.ppm", &render.Renderer.test_config, &world, &camera, test_allocator, .ppm);
+	try renderToFile("test_output_image.ppm", &render.Renderer.test_config, &scene, test_allocator, .ppm);
 }
