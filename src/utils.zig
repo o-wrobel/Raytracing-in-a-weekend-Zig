@@ -103,7 +103,7 @@ pub const Ray = struct {
 
 pub fn randomUnitVector(random: *const std.Random) Vector3 {
 	var p: Vector3 = .init(1, 1, 1);
-	while (p.magnitude()*p.magnitude() >= 1 or p.magnitude()*p.magnitude() < 1e-160) {
+	while (p.magnitudeSquared() >= 1 or p.magnitudeSquared() < 1e-160) {
 		p = .init(
 			2 * random.float(f32) - 1,
 			2 * random.float(f32) - 1,
@@ -113,15 +113,28 @@ pub fn randomUnitVector(random: *const std.Random) Vector3 {
 	return p.normalized();
 }
 
-pub fn closeToZero(v: *const Vector3) bool {
-	const s = 1e-8;
-	return (@abs(v.x()) < s) and (@abs(v.y()) < s) and (@abs(v.z()) < s);
+pub fn randomOnUnitDisk(random: std.Random) Vector3 {
+	var p: Vector3 = .init(1, 1, 1);
+	while (p.magnitudeSquared() >= 1 or p.magnitudeSquared() < 1e-160) {
+		p = .init(
+			2 * random.float(f32) - 1,
+			2 * random.float(f32) - 1,
+			0
+		);
+	}
+	return p;
 }
 
 pub fn randomOnHemisphere(normal: *const Vector3, random: std.Random) Vector3 {
 	const tangent_point = randomUnitVector(random);
 	return if (Vector3.dot(tangent_point, normal) > 0) tangent_point else .scale(tangent_point, -1);
 }
+
+pub fn closeToZero(v: *const Vector3) bool {
+	const s = 1e-8;
+	return (@abs(v.x()) < s) and (@abs(v.y()) < s) and (@abs(v.z()) < s);
+}
+
 
 pub fn simplify(a: usize, b: usize) [2]u32 {
 	const gcd = std.math.gcd(a , b);

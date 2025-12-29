@@ -62,7 +62,7 @@ pub const Renderer = struct {
 					const u: f32 = (@as(f32, @floatFromInt(i)) + random.float(f32)) / @as(f32, @floatFromInt(nx));
 					const v: f32 = (@as(f32, @floatFromInt(j)) + random.float(f32)) / @as(f32, @floatFromInt(ny));
 
-					const ray = castRay(&camera, u, v);
+					const ray = castRay(&camera, u, v, random);
 					color = .add(&color, &colorFromRay(ray, self.config_data.reflection_depth, 0, &world, &random));
 				}
 				color = .scale(&color, 1/@as(f32, @floatFromInt(sample_count)));
@@ -113,12 +113,14 @@ pub const Renderer = struct {
 		}
 	}
 
-	fn castRay(camera: *const Camera, u: f32, v: f32) Ray {
+	fn castRay(camera: *const Camera, u: f32, v: f32, random: std.Random) Ray {
+		// Construct ray originating from the defocus disk pointing at random sample point
 		const temp1: Vector3 = .scale(&camera.viewport_u, u);
 		const temp2: Vector3 = .scale(&camera.viewport_v, v);
 
+		const origin = if (camera.defocus_angle < 0) camera.center_position else camera.getDefocusDiskSample(random);
 		return Ray.init(
-			camera.center_position,
+			origin,
 			.subtract(
 				&.add(
 					&.add(&temp1, &temp2),
