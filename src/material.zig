@@ -9,7 +9,7 @@ const Ray = utils.Ray;
 
 pub const Material = union (enum) {
 	pub const Lambertian = struct {
-		albedo: Vector3,
+		albedo: Color,
 
 		pub fn init(albedo: Color) Material {
 			return .{
@@ -21,7 +21,7 @@ pub const Material = union (enum) {
 	};
 
 	pub const Metal = struct {
-		albedo: Vector3,
+		albedo: Color,
 
 		pub fn init(albedo: Color) Material {
 			return .{
@@ -33,7 +33,7 @@ pub const Material = union (enum) {
 	};
 
 	pub const FuzzyMetal = struct {
-		albedo: Vector3,
+		albedo: Color,
 		fuzziness: f32,
 
 		pub fn init(albedo: Color, fuzziness: f32) Material {

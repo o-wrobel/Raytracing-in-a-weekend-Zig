@@ -1,6 +1,7 @@
 const std = @import("std");
 
 pub const Color = Vector3;
+pub const Point = Vector3;
 
 pub const Vector3 = struct {
 	data: @Vector(3, f32) = .{0, 0, 0},
@@ -16,6 +17,10 @@ pub const Vector3 = struct {
 	pub fn y(self: *const Vector3) f32 {
 		return self.data[1];
 	}
+
+	pub const r = x;
+	pub const g = y;
+	pub const b = z;
 
 	pub fn z(self: *const Vector3) f32 {
 		return self.data[2];
@@ -71,17 +76,12 @@ pub const Vector3 = struct {
 		const yp: f32 = v1.data[2] * v2.data[0] - v1.data[0] * v2.data[2];
 		const zp: f32 = v1.data[0] * v2.data[1] - v1.data[1] * v2.data[0];
 		return .init(xp, yp, zp);
-		// return .init(
-		//v1.y * v2.z - v1.z * v2.y,
-		//v1.z * v2.x - v1.x * v2.z,
-		//v1.x * v2.y - v1.y * v2.x,
-		// );
 	}
 
-	pub fn reflect(v1: Vector3, v2: Vector3) Vector3 {
+	pub fn reflect(v1: *const Vector3, v2: *const Vector3) Vector3 {
 		return .subtract(
-			&v1,
-			&.scale(&v2, 2*dot(&v1, &v2))
+			v1,
+			&.scale(v2, 2*dot(v1, v2))
 		);
 	}
 };

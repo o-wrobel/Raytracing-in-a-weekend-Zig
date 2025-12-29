@@ -10,6 +10,7 @@ pub const Rgb = [3]u8;
 pub const Camera = scn.Camera;
 pub const Scene = scn.Scene;
 const Vector3 = utils.Vector3;
+const Color = utils.Color;
 const Ray = utils.Ray;
 const World = body.BodyList;
 
@@ -28,8 +29,8 @@ pub const Renderer = struct {
 		.reflection_depth = 50,
 	};
 
-	const bg_color1: Vector3 = .init(1, 1, 1);
-	const bg_color2: Vector3 = .init(0.4, 0.7, 1);
+	const bg_color1: Color = .init(1, 1, 1);
+	const bg_color2: Color = .init(0.4, 0.7, 1);
 
 	const max_float = 1000000;
 
@@ -77,7 +78,7 @@ pub const Renderer = struct {
 		}
 	}
 
-	fn colorFromRay(ray: Ray, max_depth: u32, current_depth: u32, world: *const World, random: *const std.Random) Vector3 {
+	fn colorFromRay(ray: Ray, max_depth: u32, current_depth: u32, world: *const World, random: *const std.Random) Color {
 		if (current_depth > max_depth) return .init(0, 0, 0);
 		if (body.hitWorld(world, ray, 0.001, max_float)) |record| { // Ignore hits close to the intersection point
 			if (body.scatterOnMaterial(record.material, ray, record, random)) |temp| {
@@ -91,11 +92,7 @@ pub const Renderer = struct {
 					world,
 					random
 				);
-				return .init(
-					color_from_ray.x() * color_attenuation.x(),
-					color_from_ray.y() * color_attenuation.y(),
-					color_from_ray.z() * color_attenuation.z(),
-				);
+				return Vector3.multiply(&color_from_ray, &color_attenuation);
 			}
 			const direction: Vector3 = .add(&record.normal, &utils.randomUnitVector(random));
 			return .scale(
@@ -145,9 +142,9 @@ fn lerp(color1: Vector3, color2: Vector3, t: f32) Vector3 {
 
 fn toRGB(color: Vector3) [3]u8 {
 	return .{
-		@intFromFloat(color.x() * 255.999),
-		@intFromFloat(color.y() * 255.999),
-		@intFromFloat(color.z() * 255.999),
+		@intFromFloat(color.r() * 255.999),
+		@intFromFloat(color.g() * 255.999),
+		@intFromFloat(color.b() * 255.999),
 	};
 }
 

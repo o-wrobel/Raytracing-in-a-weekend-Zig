@@ -132,12 +132,12 @@ pub fn scatterOnMaterial(material: *const Material, ray_in: Ray, record: HitReco
 			color_attenuation = m.albedo;
 		},
 		.metal => |m| {
-			const reflected: Vector3 = .reflect(ray_in.direction, record.normal);
+			const reflected: Vector3 = .reflect(&ray_in.direction, &record.normal);
 			scattered_ray = Ray.init(record.hit_point, reflected);
 			color_attenuation = m.albedo;
 		},
 		.fuzzy_metal => |m| {
-			var reflected: Vector3 = .reflect(ray_in.direction, record.normal);
+			var reflected: Vector3 = .reflect(&ray_in.direction, &record.normal);
 			reflected = .add(
 				&reflected.normalized(),
 				&.scale(&utils.randomUnitVector(random), m.fuzziness)
@@ -160,7 +160,7 @@ pub fn scatterOnMaterial(material: *const Material, ray_in: Ray, record: HitReco
 			var direction: Vector3 = undefined;
 
 			if (cannot_refract or (m.getReflectance(cos_theta) > random.float(f32))) {
-				direction = Vector3.reflect(normalized_direction, record.normal);
+				direction = .reflect(&normalized_direction, &record.normal);
 			} else {
 				direction = refract(normalized_direction, record.normal, index);
 			}
