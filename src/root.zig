@@ -22,62 +22,30 @@ pub const Scene = render.Scene;
 pub var output_directory = std.fs.cwd();
 
 const ImageFormat = enum {
-	ppm,
 	bmp,
+	ppm,
 };
 
-pub fn setOutputDirectory(directory_in_cwd: []const u8) Dir.OpenError!void {
-	output_directory = try output_directory.openDir(directory_in_cwd, .{});
-}
+const ImageFormat2 = union (ImageFormat) {
+	pub const Bmp = struct {
+		image_width: u32,
+		image_height: u32,
+		pixels: PixelArray,
 
-pub fn getBufferSize(resolution_x: u32, resolution_y: u32) u64 {
-	const header_size = 9 + std.math.log10(resolution_x) + std.math.log10(resolution_y);
-	const pixel_size = 4*3;
-	return header_size + resolution_x*resolution_y * pixel_size;
-}
-
-fn writePixelsPPM(writer: *std.Io.Writer, pixels: PixelArray) !void {
-	for (pixels) |pixel| {
-		try writer.print("{} {} {}\n", .{pixel[0], pixel[1], pixel[2]});
-	}
-}
-
-fn writePixelsBMP(writer: *std.Io.Writer, pixels: PixelArray, width: u32, height: u32) !void {
-	const row_bytes = width * 3;
-	const padding = (4 - (row_bytes % 4)) % 4;
-	var pad: Rgb = .{0, 0, 0};
-
-	for (1..height) |rev_y| {
-		const y = height - rev_y;
-		const row_start = y * width;
-		const row = pixels[row_start..row_start + width];
-
-		// Write pixels
-		for (row) |pixel| {
-			try writer.writeAll(&[_]u8{
-				pixel[2],
-				pixel[1],
-				pixel[0]
-			});
+		pub fn init(pixels: PixelArray, width: u32, height: u32) ImageFormat2 {
+			return .{
+				.bmp = .{
+					.image_width = width,
+					.image_height = height,
+					.pixels = pixels
+				}
+			};
 		}
 
-		// Row padding
-		try writer.writeAll(pad[0..padding]);
-	}
+		pub fn write(self: *const Bmp, writer: *std.Io.Writer) !void {
+			const res_x = self.image_width;
+			const res_y = self.image_height;
 
-	for (pixels) |pixel| {
-		const bitmap = [_]u8{
-			pixel[2], // Blue
-			pixel[1], // Green
-			pixel[0], // Red
-		};
-		_ = try writer.write(&bitmap);
-	}
-}
-
-pub fn writeImage(writer: *std.Io.Writer, allocator: std.mem.Allocator, pixel_array: PixelArray, res_x: u32, res_y: u32, format: ImageFormat) !void {
-	switch (format) {
-		.bmp => {
 			const bitmap_size = 3*res_y*(res_x + 1); // + 1 to account for padding
 
 			const tag: [2]u8 = .{'B', 'M'}; // "BM" tag
@@ -106,7 +74,90 @@ pub fn writeImage(writer: *std.Io.Writer, allocator: std.mem.Allocator, pixel_ar
 				try writer.writeInt(u32, item, .little);
 			}
 			// Write pixels
-			try writePixelsBMP(writer, pixel_array, res_x, res_y);
+			try self.writePixels(writer);
+			try writer.flush();
+		}
+
+		fn writePixels(self: *const Bmp, writer: *std.Io.Writer) !void {
+			const width = self.image_width;
+			const height = self.image_height;
+			const pixels = self.pixels;
+
+			const row_bytes = width * 3;
+			const padding = (4 - (row_bytes % 4)) % 4;
+			var pad: Rgb = .{0, 0, 0};
+
+			for (1..height) |rev_y| {
+				const y = height - rev_y;
+				const row_start = y * width;
+				const row = pixels[row_start..row_start + width];
+
+				// Write pixels
+				for (row) |pixel| {
+					try writer.writeAll(&[_]u8{
+						pixel[2],
+						pixel[1],
+						pixel[0]
+					});
+				}
+
+				// Row padding
+				try writer.writeAll(pad[0..padding]);
+			}
+
+			for (pixels) |pixel| {
+				const bitmap = [_]u8{
+					pixel[2], // Blue
+					pixel[1], // Green
+					pixel[0], // Red
+				};
+				_ = try writer.write(&bitmap);
+			}
+		}
+	};
+
+	pub const Ppm = struct {
+		image_width: usize,
+		image_height: usize,
+		pixels: PixelArray,
+	};
+
+	bmp: Bmp,
+	ppm: Ppm,
+
+	pub fn write(self: *const ImageFormat2, writer: *std.Io.Writer) !void {
+		switch (self.*) {
+			.bmp => |*temp| {
+				try temp.write(writer);
+			},
+			else => {
+
+			}
+		}
+	}
+};
+
+pub fn setOutputDirectory(directory_in_cwd: []const u8) Dir.OpenError!void {
+	output_directory = try output_directory.openDir(directory_in_cwd, .{});
+}
+
+pub fn getBufferSize(resolution_x: u32, resolution_y: u32) u64 {
+	const header_size = 9 + std.math.log10(resolution_x) + std.math.log10(resolution_y);
+	const pixel_size = 4*3;
+	return header_size + resolution_x*resolution_y * pixel_size;
+}
+
+fn writePixelsPPM(writer: *std.Io.Writer, pixels: PixelArray) !void {
+	for (pixels) |pixel| {
+		try writer.print("{} {} {}\n", .{pixel[0], pixel[1], pixel[2]});
+	}
+}
+
+pub fn writeImage(writer: *std.Io.Writer, allocator: std.mem.Allocator, pixel_array: PixelArray, res_x: u32, res_y: u32, format: ImageFormat) !void {
+	switch (format) {
+		.bmp => {
+			var bmp_file: ImageFormat2 = ImageFormat2.Bmp.init(pixel_array, res_x, res_y);
+			try bmp_file.write(writer);
 		},
 		.ppm => {
 			try writer.print("P3\n{} {}\n255\n", .{res_x, res_y});
