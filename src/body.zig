@@ -127,7 +127,7 @@ pub fn scatterOnMaterial(material: *const Material, ray_in: Ray, record: HitReco
 	switch (material.*) {
 		.lambertian => |m| {
 			var scattered_direction: Vector3 = .add(&record.normal, &utils.randomUnitVector(random));
-			if (utils.closeToZero(scattered_direction)) scattered_direction = record.normal;
+			if (utils.closeToZero(&scattered_direction)) scattered_direction = record.normal;
 			scattered_ray = Ray.init(record.hit_point, scattered_direction);
 			color_attenuation = m.albedo;
 		},

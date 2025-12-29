@@ -63,6 +63,7 @@ pub fn main() !void {
 		&scene,
 		.{
 			.format = .bmp,
+			.render_config = config
 		},
 		allocator
 	);

@@ -96,7 +96,7 @@ pub const Ray = struct {
 			.direction = direction
 		};
 	}
-	pub fn pointAtLength(self: Ray, length: f32) Vector3 {
+	pub fn pointAtLength(self: *const Ray, length: f32) Vector3 {
 		return Vector3.add(&self.origin, &Vector3.scale(&self.direction, length));
 	}
 };
@@ -113,17 +113,17 @@ pub fn randomUnitVector(random: *const std.Random) Vector3 {
 	return p.normalized();
 }
 
-pub fn closeToZero(v: Vector3) bool {
+pub fn closeToZero(v: *const Vector3) bool {
 	const s = 1e-8;
 	return (@abs(v.x()) < s) and (@abs(v.y()) < s) and (@abs(v.z()) < s);
 }
 
-pub fn randomOnHemisphere(normal: Vector3, random: std.Random) Vector3 {
+pub fn randomOnHemisphere(normal: *const Vector3, random: std.Random) Vector3 {
 	const tangent_point = randomUnitVector(random);
 	return if (Vector3.dot(tangent_point, normal) > 0) tangent_point else .scale(tangent_point, -1);
 }
 
-pub fn simplify(a: u32, b: u32) [2]u32 {
+pub fn simplify(a: usize, b: usize) [2]u32 {
 	const gcd = std.math.gcd(a , b);
 	return .{a/gcd, b/gcd};
 }
