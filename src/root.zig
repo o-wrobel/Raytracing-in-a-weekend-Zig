@@ -19,7 +19,11 @@ pub const Material = body.Material;
 pub const Camera = render.Camera;
 pub const Scene = render.Scene;
 
-pub var output_directory = std.fs.cwd();
+pub const Args = struct {
+	format: ImageFormat = .bmp,
+	output_directory: []const u8 = "output",
+	render_config: RenderConfig = Renderer.test_config,
+};
 
 const ImageFormat = enum {
 	bmp,
@@ -160,10 +164,6 @@ const ImageFile = union (ImageFormat) {
 	}
 };
 
-pub fn setOutputDirectory(directory_in_cwd: []const u8) Dir.OpenError!void { // TODO: change this cuz tests don't work
-	output_directory = try output_directory.openDir(directory_in_cwd, .{});
-}
-
 pub fn getWriterBufferSize(resolution_x: u32, resolution_y: u32) u64 { // TODO: needs to be changed
 	const header_size = 9 + std.math.log10(resolution_x) + std.math.log10(resolution_y);
 	const pixel_size = 4*3;
@@ -199,16 +199,20 @@ pub fn renderWorld(render_config: *const RenderConfig, scene: *const Scene, allo
 	return pixel_buffer;
 }
 
-pub fn renderToFile(filename: []const u8, render_config: *const RenderConfig, scene: *const Scene, allocator: std.mem.Allocator, format: ImageFormat) !void {
+pub fn renderToFile(filename: []const u8, scene: *const Scene, args: Args, allocator: std.mem.Allocator) !void {
 	std.log.info("Rendering Image...", .{});
-	const image = try renderWorld(render_config, scene, allocator);
+	const image = try renderWorld(&args.render_config, scene, allocator);
 	defer allocator.free(image);
 	std.log.info("Image rendered successfully!", .{});
 
 	std.log.info("Saving render file...", .{});
+	const output_directory = try std.fs.cwd().openDir(args.output_directory, .{});
 	var file = try output_directory.createFile(filename, .{});
 
-	const buffer_size = getWriterBufferSize(render_config.image_width, render_config.image_height);
+	const buffer_size = getWriterBufferSize(
+		args.render_config.image_width,
+		args.render_config.image_height
+	);
 
 	const writer_buffer = try allocator.alloc(u8, buffer_size);
 	defer allocator.free(writer_buffer);
@@ -216,19 +220,19 @@ pub fn renderToFile(filename: []const u8, render_config: *const RenderConfig, sc
 	var file_writer = file.writer(writer_buffer);
 
 	// Write
-	switch (format) {
+	switch (args.format) {
 		.bmp => {
 			var bmp_file: ImageFile = ImageFile.Bmp.init(
 				image,
-				render_config.image_width,
-				render_config.image_height
+				args.render_config.image_width,
+				args.render_config.image_height
 			);
 			try bmp_file.write(&file_writer.interface);
 		},
 		.ppm => {
 			const ppm_file = ImageFile.Ppm.init(
-				render_config.image_width,
-				render_config.image_height,
+				args.render_config.image_width,
+				args.render_config.image_height,
 				image
 			);
 			try ppm_file.write(&file_writer.interface);
@@ -241,21 +245,20 @@ pub fn renderToFile(filename: []const u8, render_config: *const RenderConfig, sc
 test "BMP test" {
 	const test_allocator = std.testing.allocator;
 
-	var world = try World.getTestWorld(test_allocator);
-	defer world.deinit(test_allocator);
-
 	const config = render.Renderer.test_config;
-	const camera_config: RayTracer.Camera.Config = .test_config;
-	const camera = RayTracer.Camera.init(config.image_width, config.image_height, &camera_config);
-
-	const temp: Scene = .init(&world, &camera);
-	_ = temp;
 
 	var scene: Scene = try .getExampleScene(test_allocator, config.image_width, config.image_height);
 	defer scene.deinit(test_allocator);
 
-	try RayTracer.setOutputDirectory("output/test-output");
-	try renderToFile("test_output_image.bmp", &render.Renderer.test_config, &scene, test_allocator, .bmp);
+	try renderToFile(
+		"test_output_image.bmp",
+		&scene,
+		.{
+			.format = .bmp,
+			.output_directory = "output/test-output",
+		},
+		test_allocator
+	);
 }
 
 test "PPM test" {
@@ -266,6 +269,13 @@ test "PPM test" {
 	var scene: Scene = try .getExampleScene(test_allocator, config.image_width, config.image_height);
 	defer scene.deinit(test_allocator);
 
-	try RayTracer.setOutputDirectory("output/test-output");
-	try renderToFile("test_output_image.ppm", &render.Renderer.test_config, &scene, test_allocator, .ppm);
+	try renderToFile(
+		"test_output_image.ppm",
+		&scene,
+		.{
+			.format = .ppm,
+			.output_directory = "output/test-output",
+		},
+		test_allocator
+	);
 }

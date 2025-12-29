@@ -1,7 +1,7 @@
 const std = @import("std");
 const RayTracer = @import("ray_tracing");
 
-const Args = struct {
+const Args = struct { // Add file format parsing
 	filename: []const u8,
 	render_config: RayTracer.RenderConfig,
 	world_file: ?[]const u8
@@ -55,10 +55,16 @@ pub fn main() !void {
 
 	const config = args.render_config;
 
-	var scene: RayTracer.Scene = .getExampleScene(allocator, config.image_width, config.image_height);
+	var scene: RayTracer.Scene = try .getExampleScene(allocator, config.image_width, config.image_height);
 	defer scene.deinit(allocator);
 
-	try RayTracer.setOutputDirectory("output");
+	try RayTracer.renderToFile(
+		filename,
+		&scene,
+		.{
+			.format = .bmp,
+		},
+		allocator
+	);
 
-	try RayTracer.renderToFile(filename, &config, &scene, allocator, .bmp);
 }
