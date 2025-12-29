@@ -32,7 +32,7 @@ pub const Camera = struct {
 	w: Vector3,
 
 	pub fn init(config: Config, aspect_ratio: f32) Camera {
-		const focal_length = Vector3.subtract(config.center_position, config.focus_point).magnitude();
+		const focal_length = Vector3.subtract(&config.center_position, &config.focus_point).magnitude();
 		const theta = std.math.degreesToRadians(config.vertical_fov);
 		const h = @tan(theta/2);
 
@@ -40,12 +40,12 @@ pub const Camera = struct {
 		const viewport_width = viewport_height * aspect_ratio;
 
 		const v_up: Vector3 = .init(0, 1, 0);
-		const w = Vector3.subtract(config.center_position, config.focus_point).normalized();
-		const u = Vector3.cross(v_up, w);
-		const v = Vector3.cross(w, u);
+		const w = Vector3.subtract(&config.center_position, &config.focus_point).normalized();
+		const u = Vector3.cross(&v_up, &w);
+		const v = Vector3.cross(&w, &u);
 
-		const viewport_u: Vector3 = .scale(u, viewport_width);
-		const viewport_v: Vector3 = .scale(v, -viewport_height);
+		const viewport_u: Vector3 = .scale(&u, viewport_width);
+		const viewport_v: Vector3 = .scale(&v, -viewport_height);
 
 		return .{
 			.center_position = config.center_position,
@@ -72,15 +72,15 @@ pub const Camera = struct {
 		);
 	}
 
-	inline fn getFocalLength(self: *const Camera) f32 {
-		return Vector3.subtract(self.center_position, self.focus_point).magnitude();
+	fn getFocalLength(self: *const Camera) f32 {
+		return Vector3.subtract(&self.center_position, &self.focus_point).magnitude();
 	}
 
 	pub inline fn getViewportUpperLeft(self: *const Camera) Vector3 {
-		const temp: Vector3 = .scale(.add(self.viewport_u, self.viewport_v), 0.5);
+		const temp: Vector3 = .scale(&.add(&self.viewport_u, &self.viewport_v), 0.5);
 		const viewport_upper_left: Vector3 = .subtract(
-			.subtract(self.center_position, .scale(self.w, self.getFocalLength())),
-			temp
+			&.subtract(&self.center_position, &.scale(&self.w, self.getFocalLength())),
+			&temp
 		);
 		return viewport_upper_left;
 	}

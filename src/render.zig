@@ -62,13 +62,13 @@ pub const Renderer = struct {
 					const v: f32 = (@as(f32, @floatFromInt(j)) + random.float(f32)) / @as(f32, @floatFromInt(ny));
 
 					const ray = castRay(&camera, u, v);
-					color = .add(color, colorFromRay(ray, self.config_data.reflection_depth, 0, &world, &random));
+					color = .add(&color, &colorFromRay(ray, self.config_data.reflection_depth, 0, &world, &random));
 				}
-				color = .scale(color, 1/@as(f32, @floatFromInt(sample_count)));
+				color = .scale(&color, 1/@as(f32, @floatFromInt(sample_count)));
 
-				const r = linearToGamma(color.x);
-				const g = linearToGamma(color.y);
-				const b = linearToGamma(color.z);
+				const r = linearToGamma(color.x());
+				const g = linearToGamma(color.y());
+				const b = linearToGamma(color.z());
 
 				const rgb = toRGB(.init(r, g, b));
 				buffer[pixel_index] = rgb;
@@ -91,15 +91,15 @@ pub const Renderer = struct {
 					world,
 					random
 				);
-				return .{
-					.x = color_from_ray.x * color_attenuation.x,
-					.y = color_from_ray.y * color_attenuation.y,
-					.z = color_from_ray.z * color_attenuation.z,
-				};
+				return .init(
+					color_from_ray.x() * color_attenuation.x(),
+					color_from_ray.y() * color_attenuation.y(),
+					color_from_ray.z() * color_attenuation.z(),
+				);
 			}
-			const direction: Vector3 = .add(record.normal, utils.randomUnitVector(random));
+			const direction: Vector3 = .add(&record.normal, &utils.randomUnitVector(random));
 			return .scale(
-				colorFromRay(
+				&colorFromRay(
 					.init(record.hit_point, direction),
 					max_depth,
 					current_depth + 1,
@@ -111,23 +111,23 @@ pub const Renderer = struct {
 		} else {
 			// Background
 			const normalized_direction: Vector3 = .normalized(ray.direction);
-			const t = (normalized_direction.y + 1.0) / 2; // y normalized to (0; 1)
+			const t = (normalized_direction.y() + 1.0) / 2; // y normalized to (0; 1)
 			return lerp(bg_color1, bg_color2, t);
 		}
 	}
 
 	fn castRay(camera: *const Camera, u: f32, v: f32) Ray {
-		const temp1: Vector3 = .scale(camera.viewport_u, u);
-		const temp2: Vector3 = .scale(camera.viewport_v, v);
+		const temp1: Vector3 = .scale(&camera.viewport_u, u);
+		const temp2: Vector3 = .scale(&camera.viewport_v, v);
 
 		return Ray.init(
 			camera.center_position,
 			.subtract(
-				.add(
-					.add(temp1, temp2),
-					camera.getViewportUpperLeft()
+				&.add(
+					&.add(&temp1, &temp2),
+					&camera.getViewportUpperLeft()
 				),
-				camera.center_position
+				&camera.center_position
 			)
 		);
 	}
@@ -138,16 +138,16 @@ fn lerp(color1: Vector3, color2: Vector3, t: f32) Vector3 {
 	// A lerp is always of the form:
 	// 'blended_value = (1-t)*start_value + t*end_value', where t = (0; 1)
 	return .add(
-		.scale(color1, (1 - t)),
-		.scale(color2, t)
+		&.scale(&color1, (1 - t)),
+		&.scale(&color2, t)
 	);
 }
 
 fn toRGB(color: Vector3) [3]u8 {
 	return .{
-		@intFromFloat(color.x * 255.999),
-		@intFromFloat(color.y * 255.999),
-		@intFromFloat(color.z * 255.999),
+		@intFromFloat(color.x() * 255.999),
+		@intFromFloat(color.y() * 255.999),
+		@intFromFloat(color.z() * 255.999),
 	};
 }
 
