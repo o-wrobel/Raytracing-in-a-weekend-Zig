@@ -27,16 +27,15 @@ pub fn deinit(self: *Scene, allocator: std.mem.Allocator) void {
 	self.world.deinit(allocator);
 }
 
-pub fn getExampleScene(image_width: u32, image_height: u32, allocator: std.mem.Allocator) !Scene {
+pub fn getExampleScene(allocator: std.mem.Allocator) !Scene {
 	const world = try World.getTestWorld(allocator);
-	const aspect_ratio: f32 = @as(f32, @floatFromInt(image_width)) / @as(f32, @floatFromInt(image_height));
 	return .{
-		.camera = Camera.getExampleCamera(aspect_ratio),
+		.camera = Camera.getExampleCamera(),
 		.world = world
 	};
 }
 
-pub fn loadFromFile(filename: []const u8, image_width: u32, image_height: u32, allocator: std.mem.Allocator) !Scene {
+pub fn loadFromFile(filename: []const u8, allocator: std.mem.Allocator) !Scene {
 	const file = try std.fs.cwd().openFile(filename, .{});
 	const file_size = (try file.stat()).size;
 
@@ -58,7 +57,7 @@ pub fn loadFromFile(filename: []const u8, image_width: u32, image_height: u32, a
 	defer allocator.free(spheres);
 
 	const world = try World.init(spheres, allocator);
-	const camera = try Camera.getFromJson(parsed.value.camera, image_width, image_height);
+	const camera = try Camera.getFromJson(parsed.value.camera);
 
 	return .{
 		.camera = camera,
@@ -71,20 +70,17 @@ pub const Camera = struct {
 	pub const Config = struct {
 		center_position: Vector3,
 		focus_point: Vector3,
+		focus_distance: ?f32,
 		vertical_fov: f32,
 		defocus_angle: f32,
-		focus_distance: ?f32
 	};
 
 	// Config
 	center_position: Vector3,
 	focus_point: Vector3,
+	focal_length: f32,
 	vertical_fov: f32,
 	defocus_angle: f32,
-
-	// Camera frame vectors
-	viewport_u: Vector3,
-	viewport_v: Vector3,
 
 	// Camera view basis vectors:
 	u: Vector3,
@@ -93,26 +89,14 @@ pub const Camera = struct {
 	defocus_disk_u: Vector3,
 	defocus_disk_v: Vector3,
 
-	pub fn init(config: Config, aspect_ratio: f32) Camera {
-		var focal_length: f32 = undefined;
-		if (config.focus_distance) |distance| {
-			focal_length = distance;
-		} else {
-			focal_length = Vector3.subtract(&config.center_position, &config.focus_point).magnitude();
-		}
-		const theta = std.math.degreesToRadians(config.vertical_fov);
-		const h = @tan(theta/2);
-
-		const viewport_height = 2*h*focal_length;
-		const viewport_width = viewport_height * aspect_ratio;
+	pub fn init(config: Config) Camera {
+		const focal_length = config.focus_distance
+			orelse Vector3.subtract(&config.center_position, &config.focus_point).magnitude();
 
 		const v_up: Vector3 = .init(0, 1, 0);
 		const w = Vector3.subtract(&config.center_position, &config.focus_point).normalized();
 		const u = Vector3.cross(&v_up, &w);
 		const v = Vector3.cross(&w, &u);
-
-		const viewport_u: Vector3 = .scale(&u, viewport_width);
-		const viewport_v: Vector3 = .scale(&v, -viewport_height);
 
 		const defocus_radius = (
 			focal_length *
@@ -124,11 +108,9 @@ pub const Camera = struct {
 		return .{
 			.center_position = config.center_position,
 			.focus_point = config.focus_point,
+			.focal_length = focal_length,
 			.vertical_fov = config.vertical_fov,
 			.defocus_angle = config.defocus_angle,
-
-			.viewport_u = viewport_u,
-			.viewport_v = viewport_v,
 
 			.u = u,
 			.v = v,
@@ -152,7 +134,7 @@ pub const Camera = struct {
 	}
 
 	// TODO: handle errors
-	pub fn getFromJson(json_config: CameraJson, image_width: u32, image_height: u32) !Camera {
+	pub fn getFromJson(json_config: CameraJson) !Camera {
 		const config: Camera.Config = .{
 			.center_position = json_config.center_point,
 			.defocus_angle = json_config.defocus_angle,
@@ -160,22 +142,11 @@ pub const Camera = struct {
 			.focus_point = json_config.focus_point,
 			.vertical_fov = json_config.vertical_fov
 		};
-		const aspect_ratio: f32 = @as(f32, @floatFromInt(image_width)) / @as(f32, @floatFromInt(image_height));
-
-		return .init(config, aspect_ratio);
+		return .init(config);
 	}
 
-	fn getFocusDistance(self: *const Camera) f32 {
+	pub fn getFocusDistance(self: *const Camera) f32 {
 		return Vector3.subtract(&self.center_position, &self.focus_point).magnitude();
-	}
-
-	pub fn getViewportUpperLeft(self: *const Camera) Vector3 {
-		const temp: Vector3 = .scale(&.add(&self.viewport_u, &self.viewport_v), 0.5);
-		const viewport_upper_left: Vector3 = .subtract(
-			&.subtract(&self.center_position, &.scale(&self.w, self.getFocusDistance())),
-			&temp
-		);
-		return viewport_upper_left;
 	}
 
 	pub fn getDefocusDiskSample(self: *const Camera, random: std.Random) Vector3 { //Change this to point

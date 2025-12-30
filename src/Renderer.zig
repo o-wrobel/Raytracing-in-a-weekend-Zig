@@ -26,6 +26,35 @@ pub const Config = struct {
 	reflection_depth: u32
 };
 
+const Viewport = struct {
+	frame_u: Vector3,
+	frame_v: Vector3,
+	upper_left_corner: Vector3,
+
+	pub fn init(camera: *const Camera, aspect_ratio: f32) Viewport {
+		const theta = std.math.degreesToRadians(camera.vertical_fov);
+		const h = @tan(theta/2);
+
+		const viewport_height = 2*h*camera.focal_length;
+		const viewport_width = viewport_height * aspect_ratio;
+
+		const viewport_u: Vector3 = .scale(&camera.u, viewport_width);
+		const viewport_v: Vector3 = .scale(&camera.v, -viewport_height);
+
+		// const temp: Vector3 = .scale(&.add(viewport_u, viewport_v), 0.5);
+		const viewport_upper_left: Vector3 = .subtract(
+			&.subtract(&camera.center_position, &.scale(&camera.w, camera.getFocusDistance())),
+			&.scale(&.add(&viewport_u, &viewport_v), 0.5)
+		);
+
+		return .{
+			.frame_u= viewport_u,
+			.frame_v= viewport_v,
+			.upper_left_corner = viewport_upper_left
+		};
+	}
+};
+
 pub const test_config = Renderer.Config {
 	.image_width = 300,
 	.image_height = 150,
@@ -44,13 +73,18 @@ pub fn init(config: Config) Renderer {
 pub fn render(self: *const Renderer, scene: *const Scene, buffer: []Rgb, seed: u64) !void {
 	var prng = std.Random.DefaultPrng.init(seed);
 	const random = prng.random();
+	const aspect_ratio: f32 = (
+		@as(f32, @floatFromInt(self.config_data.image_width)) /
+		@as(f32, @floatFromInt(self.config_data.image_height))
+	);
 
 	const nx = self.config_data.image_width;
 	const ny = self.config_data.image_height;
 	const sample_count = self.config_data.samples_per_pixel;
 
-	const camera = scene.camera;
 	const world = scene.world;
+	const camera = scene.camera;
+	const viewport: Viewport = .init(&camera, aspect_ratio);
 
 	var pixel_index: u64 = 0;
 	for (0..ny) |j| {
@@ -61,7 +95,7 @@ pub fn render(self: *const Renderer, scene: *const Scene, buffer: []Rgb, seed: u
 				const u: f32 = (@as(f32, @floatFromInt(i)) + random.float(f32)) / @as(f32, @floatFromInt(nx));
 				const v: f32 = (@as(f32, @floatFromInt(j)) + random.float(f32)) / @as(f32, @floatFromInt(ny));
 
-				const ray = castRay(&camera, u, v, random);
+				const ray = castRay(&camera, &viewport, u, v, random);
 				color = .add(&color, &colorFromRay(ray, self.config_data.reflection_depth, 0, &world, &random));
 			}
 			color = .scale(&color, 1/@as(f32, @floatFromInt(sample_count)));
@@ -112,18 +146,22 @@ fn colorFromRay(ray: Ray, max_depth: u32, current_depth: u32, world: *const Worl
 	}
 }
 
-fn castRay(camera: *const Camera, u: f32, v: f32, random: std.Random) Ray {
+fn castRay(camera: *const Camera, viewport: *const Viewport, u: f32, v: f32, random: std.Random) Ray {
 	// Construct ray originating from the defocus disk pointing at random sample point
-	const temp1: Vector3 = .scale(&camera.viewport_u, u);
-	const temp2: Vector3 = .scale(&camera.viewport_v, v);
+	const temp1: Vector3 = .scale(&viewport.frame_u, u);
+	const temp2: Vector3 = .scale(&viewport.frame_v, v);
 
-	const origin = if (camera.defocus_angle < 0) camera.center_position else camera.getDefocusDiskSample(random);
+	const origin = (
+		if (camera.defocus_angle < 0) camera.center_position
+		else camera.getDefocusDiskSample(random)
+	);
+
 	return Ray.init(
 		origin,
 		.subtract(
 			&.add(
 				&.add(&temp1, &temp2),
-				&camera.getViewportUpperLeft()
+				&viewport.upper_left_corner
 			),
 			&camera.center_position
 		)

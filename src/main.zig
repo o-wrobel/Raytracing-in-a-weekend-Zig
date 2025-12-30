@@ -55,7 +55,7 @@ pub fn main() !void {
 
 	const config = args.render_config;
 
-	var scene: RayTracer.Scene = try .loadFromFile("my_scene.json", config.image_width, config.image_height, allocator);
+	var scene: RayTracer.Scene = try .loadFromFile("my_scene.json", allocator);
 	defer scene.deinit(allocator);
 
 	try RayTracer.renderToFile(

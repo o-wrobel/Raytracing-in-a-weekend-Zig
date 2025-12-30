@@ -234,9 +234,7 @@ pub fn renderToFile(filename: []const u8, scene: *const Scene, args: Args, alloc
 test "BMP test" {
 	const test_allocator = std.testing.allocator;
 
-	const config = Renderer.Renderer.test_config;
-
-	var scene: RayTracer.Scene = try .loadFromFile("my_scene.json", config.image_width, config.image_height, test_allocator);
+	var scene: RayTracer.Scene = try .loadFromFile("my_scene.json", test_allocator);
 	defer scene.deinit(test_allocator);
 
 	try renderToFile(
@@ -253,9 +251,7 @@ test "BMP test" {
 test "PPM test" {
 	const test_allocator = std.testing.allocator;
 
-	const config = Renderer.Renderer.test_config;
-
-	var scene: Scene = try .getExampleScene(config.image_width, config.image_height, test_allocator);
+	var scene: RayTracer.Scene = try .loadFromFile("my_scene.json", test_allocator);
 	defer scene.deinit(test_allocator);
 
 	try renderToFile(
