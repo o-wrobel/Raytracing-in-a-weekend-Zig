@@ -1,0 +1,8 @@
+{
+	"camera": {
+		"center_point": [-4.7, 1, 1.5],
+		"focus_point": [0, 0, -1],
+		"vertical_fov": 80,
+		"defocus_angle": 1
+	}
+}

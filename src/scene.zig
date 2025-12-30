@@ -15,7 +15,8 @@ pub const Camera = struct {
 		center_position: Vector3,
 		focus_point: Vector3,
 		vertical_fov: f32,
-		defocus_angle: f32
+		defocus_angle: f32,
+		focus_distance: ?f32
 	};
 
 	// Config
@@ -36,7 +37,12 @@ pub const Camera = struct {
 	defocus_disk_v: Vector3,
 
 	pub fn init(config: Config, aspect_ratio: f32) Camera {
-		const focal_length = Vector3.subtract(&config.center_position, &config.focus_point).magnitude();
+		var focal_length: f32 = undefined;
+		if (config.focus_distance) |distance| {
+			focal_length = distance;
+		} else {
+			focal_length = Vector3.subtract(&config.center_position, &config.focus_point).magnitude();
+		}
 		const theta = std.math.degreesToRadians(config.vertical_fov);
 		const h = @tan(theta/2);
 
@@ -78,13 +84,44 @@ pub const Camera = struct {
 	pub fn getExampleCamera(aspect_ratio: f32) Camera {
 		return .init(
 			.{
-				.center_position = .init(-2, 2, 1),
-				.focus_point = .init(0, 0, -1),
-				.vertical_fov = 40,
-				.defocus_angle = 2,
+				.center_position = .init(-1.7, 1, 0.5),
+				.focus_point = .init(0.7, 0, -1.8),
+				.vertical_fov = 60,
+				.defocus_angle = 1,
+				.focus_distance = 3
 			},
 			aspect_ratio
 		);
+	}
+	// TODO: handle errors
+	pub fn loadFromFile(filename: []const u8, image_width: u32, image_height: u32, allocator: std.mem.Allocator) !Camera {
+		const file = try std.fs.cwd().openFile(filename, .{});
+		const file_size = (try file.stat()).size;
+
+		const content = try allocator.alloc(u8, file_size);
+		defer allocator.free(content);
+
+		var reader = file.reader(content);
+		try reader.interface.fill(file_size);
+
+		const parsed = try std.json.parseFromSlice(
+			SceneJson,
+			allocator,
+			content,
+			.{}
+		);
+		defer parsed.deinit();
+
+		const config: Camera.Config = .{
+			.center_position = parsed.value.camera.center_point,
+			.defocus_angle = parsed.value.camera.defocus_angle,
+			.focus_distance = null,
+			.focus_point = parsed.value.camera.focus_point,
+			.vertical_fov = parsed.value.camera.vertical_fov
+		};
+		const aspect_ratio: f32 = @as(f32, @floatFromInt(image_width)) / @as(f32, @floatFromInt(image_height));
+
+		return .init(config, aspect_ratio);
 	}
 
 	fn getFocusDistance(self: *const Camera) f32 {
@@ -136,4 +173,30 @@ pub const Scene = struct {
 			.world = world
 		};
 	}
+
+	pub fn loadFromFile(filename: []const u8, image_width: u32, image_height: u32, allocator: std.mem.Allocator) !Scene {
+		const world = try World.getTestWorld(allocator);
+		return .{
+			.camera = Camera.loadFromFile(filename, image_width, image_height, allocator),
+			.world = world
+		};
+	}
 };
+
+const SceneJson = struct {
+	camera: CameraJson
+};
+
+const CameraJson = struct {
+	center_point: Vector3 = .init(0, 0, 0),
+	focus_point: Vector3 = .init(1, 1, 1),
+	vertical_fov: f32 = 90,
+	defocus_angle: f32 = 1
+};
+
+
+test "JSON test" {
+	const test_allocator = std.testing.allocator;
+	const camera = try Camera.loadFromFile("camera.json", 100, 50, test_allocator);
+	std.debug.print("{any}", .{camera});
+}

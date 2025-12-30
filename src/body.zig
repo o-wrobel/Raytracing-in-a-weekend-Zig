@@ -11,7 +11,7 @@ pub const Body = Sphere;
 pub const World = BodyList;
 
 pub const test_bodies = blk: {
-	const ground = Material.Lambertian.init(.init(0.3, 0.9, 0.1));
+	const ground_material = Material.Lambertian.init(.init(0.3, 0.9, 0.1));
 	const mirror = Material.Metal.init(.init(0.7, 0.7, 0.7));
 	const fuzzy_mirror = Material.FuzzyMetal.init(.init(0.7, 0.7, 0.7), 0.3);
 	const red_smooth = Material.Lambertian.init(.init(1, 0, 0));
@@ -25,7 +25,7 @@ pub const test_bodies = blk: {
 	_ = red_smooth;
 	_ = fuzzy_mirror;
 
-	const sphere1 = Body.init(.init(0, -100.5, -1), 100, &ground);
+	const ground = Body.init(.init(0, -100.5, -1), 100, &ground_material);
 	const sphere2 = Body.init(.init(1, 0, -1.2), 0.5, &red_fuzzy_metal);
 	const sphere3 = Body.init(.init(-1.2, 0, -0.9), 0.5, &blue_steel);
 	const sphere4 = Body.init(.init(-0.3, 1.6, -5), 2, &sky_blue_smooth);
@@ -33,7 +33,7 @@ pub const test_bodies = blk: {
 	const glass_bubble = Body.init(.init(0.3, 0.35, -0.8), 0.24, &bubble);
 
 	const spheres = [_]*const Body{
-		&sphere1,
+		&ground,
 		&sphere2,
 		&sphere3,
 		&sphere4,

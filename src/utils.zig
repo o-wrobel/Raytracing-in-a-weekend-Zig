@@ -18,13 +18,14 @@ pub const Vector3 = struct {
 		return self.data[1];
 	}
 
+	pub fn z(self: *const Vector3) f32 {
+		return self.data[2];
+	}
+
 	pub const r = x;
 	pub const g = y;
 	pub const b = z;
 
-	pub fn z(self: *const Vector3) f32 {
-		return self.data[2];
-	}
 
 	pub fn opposite(self: *const Vector3) Vector3 {
 		const temp: Vector3 = .{
@@ -83,6 +84,12 @@ pub const Vector3 = struct {
 			v1,
 			&.scale(v2, 2*dot(v1, v2))
 		);
+	}
+
+	pub fn jsonParse(allocator: std.mem.Allocator, source: anytype, options: std.json.ParseOptions) !Vector3 {
+		const array = try std.json.innerParse([]f32, allocator, source, options);
+		defer allocator.free(array);
+		return .init(array[0], array[1], array[2]);
 	}
 };
 
