@@ -3,6 +3,8 @@ const utils = @import("utils.zig");
 const body = @import("body.zig");
 const mat = @import("material.zig");
 
+pub const Scene = @This();
+
 const sqrt = std.math.sqrt;
 const getRatio = utils.simplify;
 
@@ -12,9 +14,10 @@ const Sphere = body.Sphere;
 const World = body.BodyList;
 const Material = mat.Material;
 
+camera: Camera,
+world: World,
 
-// TODO: turn this file into the Scene struct
-
+// TODO: change so that passing resolution is only necessessary upon rendering
 pub const Camera = struct {
 	pub const Config = struct {
 		center_position: Vector3,
@@ -138,61 +141,55 @@ pub const Camera = struct {
 	}
 };
 
-pub const Scene = struct {
-	camera: Camera,
-	world: World,
+pub fn init(world: World, camera: Camera) Scene {
+	return .{
+		.world = world,
+		.camera = camera
+	};
+}
 
-	pub fn init(world: World, camera: Camera) Scene {
-		return .{
-			.world = world,
-			.camera = camera
-		};
-	}
+pub fn deinit(self: *Scene, allocator: std.mem.Allocator) void {
+	self.world.deinit(allocator);
+}
 
-	pub fn deinit(self: *Scene, allocator: std.mem.Allocator) void {
-		self.world.deinit(allocator);
-	}
+pub fn getExampleScene(image_width: u32, image_height: u32, allocator: std.mem.Allocator) !Scene {
+	const world = try World.getTestWorld(allocator);
+	const aspect_ratio: f32 = @as(f32, @floatFromInt(image_width)) / @as(f32, @floatFromInt(image_height));
+	return .{
+		.camera = Camera.getExampleCamera(aspect_ratio),
+		.world = world
+	};
+}
 
-	pub fn getExampleScene(image_width: u32, image_height: u32, allocator: std.mem.Allocator) !Scene {
-		const world = try World.getTestWorld(allocator);
-		const aspect_ratio: f32 = @as(f32, @floatFromInt(image_width)) / @as(f32, @floatFromInt(image_height));
-		return .{
-			.camera = Camera.getExampleCamera(aspect_ratio),
-			.world = world
-		};
-	}
+pub fn loadFromFile(filename: []const u8, image_width: u32, image_height: u32, allocator: std.mem.Allocator) !Scene {
+	const file = try std.fs.cwd().openFile(filename, .{});
+	const file_size = (try file.stat()).size;
 
-	pub fn loadFromFile(filename: []const u8, image_width: u32, image_height: u32, allocator: std.mem.Allocator) !Scene {
-		const file = try std.fs.cwd().openFile(filename, .{});
-		const file_size = (try file.stat()).size;
+	const content = try allocator.alloc(u8, file_size);
+	defer allocator.free(content);
 
-		const content = try allocator.alloc(u8, file_size);
-		defer allocator.free(content);
+	var reader = file.reader(content);
+	try reader.interface.fill(file_size);
 
-		var reader = file.reader(content);
-		try reader.interface.fill(file_size);
+	const parsed = try std.json.parseFromSlice(
+		SceneJson,
+		allocator,
+		content,
+		.{}
+	);
+	defer parsed.deinit();
 
-		const parsed = try std.json.parseFromSlice(
-			SceneJson,
-			allocator,
-			content,
-			.{}
-		);
-		defer parsed.deinit();
+	const spheres = try initSpheresJson(parsed.value.bodies, allocator);
+	defer allocator.free(spheres);
 
-		const bodies_json = parsed.value.bodies;
-		const spheres = try initSpheresJson(bodies_json, allocator);
-		const world = try World.init(spheres, allocator);
-		// defer world.deinit(allocator);
+	const world = try World.init(spheres, allocator);
+	const camera = try Camera.getFromJson(parsed.value.camera, image_width, image_height);
 
-		// const world = try World.getTestWorld(allocator);
-		const camera = try Camera.getFromJson(parsed.value.camera, image_width, image_height);
-		return .{
-			.camera = camera,
-			.world = world
-		};
-	}
-};
+	return .{
+		.camera = camera,
+		.world = world
+	};
+}
 
 const SceneJson = struct {
 	camera: CameraJson,
@@ -223,10 +220,4 @@ fn initSpheresJson(bodies: []SphereJson, allocator: std.mem.Allocator) ![]Sphere
 		buffer[i] = Sphere.init(center, radius, &Material.default);
 	}
 	return buffer;
-}
-
-test "JSON test" {
-	const test_allocator = std.testing.allocator;
-	const camera = try Camera.getFromJson("camera.json", 100, 50, test_allocator);
-	std.debug.print("{any}", .{camera});
 }
