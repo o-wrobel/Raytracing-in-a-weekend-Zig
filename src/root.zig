@@ -1,20 +1,12 @@
 const RayTracer = @This();
+
 const std = @import("std");
-const utils = @import("utils.zig");
-const wrld = @import("World.zig");
-const render = @import("Renderer.zig");
+const Renderer = @import("Renderer.zig");
 
-const Rgb = render.Rgb;
+const Rgb = Renderer.Rgb;
 
-const Renderer = render.Renderer;
-
-pub const RenderConfig = render.Renderer.Config;
-pub const CameraConfig = render.Camera.Config;
-pub const Body = wrld.Sphere;
-pub const World = wrld.World;
-pub const Material = wrld.Material;
-pub const Camera = render.Camera;
-pub const Scene = render.Scene;
+pub const RenderConfig = Renderer.Renderer.Config;
+pub const Scene = Renderer.Scene;
 
 pub const Args = struct {
 	format: ImageFormat = .bmp,
@@ -242,7 +234,7 @@ pub fn renderToFile(filename: []const u8, scene: *const Scene, args: Args, alloc
 test "BMP test" {
 	const test_allocator = std.testing.allocator;
 
-	const config = render.Renderer.test_config;
+	const config = Renderer.Renderer.test_config;
 
 	var scene: RayTracer.Scene = try .loadFromFile("my_scene.json", config.image_width, config.image_height, test_allocator);
 	defer scene.deinit(test_allocator);
@@ -261,7 +253,7 @@ test "BMP test" {
 test "PPM test" {
 	const test_allocator = std.testing.allocator;
 
-	const config = render.Renderer.test_config;
+	const config = Renderer.Renderer.test_config;
 
 	var scene: Scene = try .getExampleScene(config.image_width, config.image_height, test_allocator);
 	defer scene.deinit(test_allocator);

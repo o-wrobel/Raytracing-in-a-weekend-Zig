@@ -1,21 +1,19 @@
+pub const Renderer = @This();
+
 const std = @import("std");
 const utils = @import("utils.zig");
-const wrld = @import("World.zig");
-const scn = @import("Scene.zig");
-
-pub const Renderer = @This();
+pub const Scene = @import("Scene.zig");
+pub const World = Scene.World;
 
 const sqrt = std.math.sqrt;
 const getRatio = utils.simplify;
 const max_float = 1000000;
 
 pub const Rgb = [3]u8;
-pub const Camera = scn.Camera;
-pub const Scene = scn.Scene;
+pub const Camera = Scene.Camera;
 const Vector3 = utils.Vector3;
 const Color = utils.Color;
 const Ray = utils.Ray;
-const World = wrld.World;
 
 // Move this as a scene variable
 const bg_color1: Color = .init(1, 1, 1);
@@ -81,8 +79,8 @@ pub fn render(self: *const Renderer, scene: *const Scene, buffer: []Rgb, seed: u
 
 fn colorFromRay(ray: Ray, max_depth: u32, current_depth: u32, world: *const World, random: *const std.Random) Color {
 	if (current_depth > max_depth) return .init(0, 0, 0);
-	if (wrld.hit(world, ray, 0.001, max_float)) |record| { // Ignore hits close to the intersection point
-		if (wrld.scatterOnMaterial(record.material, ray, record, random)) |temp| {
+	if (World.hit(world, ray, 0.001, max_float)) |record| { // Ignore hits close to the intersection point
+		if (World.scatterOnMaterial(record.material, ray, record, random)) |temp| {
 			const refracted_ray = temp[0];
 			const color_attenuation = temp[1];
 
