@@ -1,8 +1,8 @@
 const RayTracer = @This();
 const std = @import("std");
 const utils = @import("utils.zig");
-const body = @import("body.zig");
-const render = @import("render.zig");
+const wrld = @import("World.zig");
+const render = @import("Renderer.zig");
 
 const Rgb = render.Rgb;
 
@@ -10,9 +10,9 @@ const Renderer = render.Renderer;
 
 pub const RenderConfig = render.Renderer.Config;
 pub const CameraConfig = render.Camera.Config;
-pub const Body = body.Sphere;
-pub const World = body.BodyList;
-pub const Material = body.Material;
+pub const Body = wrld.Sphere;
+pub const World = wrld.World;
+pub const Material = wrld.Material;
 pub const Camera = render.Camera;
 pub const Scene = render.Scene;
 

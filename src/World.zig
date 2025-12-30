@@ -8,7 +8,7 @@ const Color = utils.Color;
 const Ray = utils.Ray;
 pub const Material = materials.Material;
 pub const Body = Sphere;
-pub const World = BodyList;
+pub const World = @This();
 
 pub const test_bodies = blk: {
 	const ground_material = Material.Lambertian.init(.init(0.3, 0.9, 0.1));
@@ -42,6 +42,41 @@ pub const test_bodies = blk: {
 	};
 	break :blk &spheres;
 };
+
+bodies: std.ArrayList(Sphere),
+
+pub fn init(init_list: []const Sphere, allocator: std.mem.Allocator) !World {
+	var list: std.ArrayList(Sphere) = .empty;
+	for (init_list) |body| {
+		try list.append(allocator, body);
+	}
+
+	return .{
+		.bodies = list
+	};
+}
+
+pub fn deinit(self: *World, allocator: std.mem.Allocator) void {
+	self.bodies.deinit(allocator);
+}
+
+pub fn hit(world: *const World, ray: Ray, t_min: f32, t_max: f32) ?HitRecord {
+	var has_hit_anything = false;
+	var current_record: HitRecord = undefined;
+	var closest_so_far = t_max;
+	for (world.bodies.items) |*sphere| {
+		if (hitSphere(sphere, ray, t_min, closest_so_far)) |record| {
+			has_hit_anything = true;
+			closest_so_far = record.ray_length;
+			current_record = record;
+		}
+	}
+	return if (has_hit_anything) current_record else null;
+}
+
+pub fn getTestWorld(allocator: std.mem.Allocator) !World {
+	return .init(test_bodies, allocator);
+}
 
 const HitRecord = struct {
 	const FaceDirection = enum {outward, inward};
@@ -78,29 +113,6 @@ pub const Sphere = struct {
 			.radius = radius,
 			.material = material
 		};
-	}
-};
-
-pub const BodyList = struct {
-	list: std.ArrayList(Sphere),
-
-	pub fn init(init_list: []const Sphere, allocator: std.mem.Allocator) !BodyList {
-		var list: std.ArrayList(Sphere) = .empty;
-		for (init_list) |body| {
-			try list.append(allocator, body);
-		}
-
-		return .{
-			.list = list
-		};
-	}
-
-	pub fn deinit(self: *BodyList, allocator: std.mem.Allocator) void {
-		self.list.deinit(allocator);
-	}
-
-	pub fn getTestWorld(allocator: std.mem.Allocator) !World {
-		return .init(test_bodies, allocator);
 	}
 };
 
@@ -197,18 +209,4 @@ pub fn hitSphere(sphere: *const Sphere, ray: Ray, t_min: f32, t_max: f32) ?HitRe
 		return HitRecord.init(p, normal, hit_t, &ray, sphere.material);
 	}
 	return null;
-}
-
-pub fn hitWorld(world: *const BodyList, ray: Ray, t_min: f32, t_max: f32) ?HitRecord {
-	var has_hit_anything = false;
-	var current_record: HitRecord = undefined;
-	var closest_so_far = t_max;
-	for (world.list.items) |*sphere| {
-		if (hitSphere(sphere, ray, t_min, closest_so_far)) |record| {
-			has_hit_anything = true;
-			closest_so_far = record.ray_length;
-			current_record = record;
-		}
-	}
-	return if (has_hit_anything) current_record else null;
 }

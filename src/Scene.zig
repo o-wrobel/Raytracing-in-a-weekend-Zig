@@ -1,6 +1,6 @@
 const std = @import("std");
 const utils = @import("utils.zig");
-const body = @import("body.zig");
+const wrld = @import("World.zig");
 const mat = @import("material.zig");
 
 pub const Scene = @This();
@@ -10,8 +10,8 @@ const getRatio = utils.simplify;
 
 const Vector3 = utils.Vector3;
 const Ray = utils.Ray;
-const Sphere = body.Sphere;
-const World = body.BodyList;
+const Sphere = wrld.Sphere;
+const World = wrld.World;
 const Material = mat.Material;
 
 camera: Camera,
@@ -203,7 +203,7 @@ const SphereJson = struct {
 };
 
 const BodiesJson = struct {
-	bodies: []body.Body
+	bodies: []wrld.Body
 };
 
 const CameraJson = struct {
