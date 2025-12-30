@@ -70,4 +70,6 @@ pub const Material = union (enum) {
 	metal: Metal,
 	fuzzy_metal: FuzzyMetal,
 	dielectric: Dielectric,
+
+	pub const default = Lambertian.init(.init(1, 0, 0));
 };

@@ -32,13 +32,13 @@ pub const test_bodies = blk: {
 	const glass_outer = Body.init(.init(0.3, 0.35, -0.8), 0.3, &glass);
 	const glass_bubble = Body.init(.init(0.3, 0.35, -0.8), 0.24, &bubble);
 
-	const spheres = [_]*const Body{
-		&ground,
-		&sphere2,
-		&sphere3,
-		&sphere4,
-		&glass_outer,
-		&glass_bubble
+	const spheres = [_]Body{
+		ground,
+		sphere2,
+		sphere3,
+		sphere4,
+		glass_outer,
+		glass_bubble
 	};
 	break :blk &spheres;
 };
@@ -82,10 +82,10 @@ pub const Sphere = struct {
 };
 
 pub const BodyList = struct {
-	list: std.ArrayList(*const Sphere),
+	list: std.ArrayList(Sphere),
 
-	pub fn init(init_list: []const *const Sphere, allocator: std.mem.Allocator) !BodyList {
-		var list: std.ArrayList(*const Sphere) = .empty;
+	pub fn init(init_list: []const Sphere, allocator: std.mem.Allocator) !BodyList {
+		var list: std.ArrayList(Sphere) = .empty;
 		for (init_list) |body| {
 			try list.append(allocator, body);
 		}
@@ -203,7 +203,7 @@ pub fn hitWorld(world: *const BodyList, ray: Ray, t_min: f32, t_max: f32) ?HitRe
 	var has_hit_anything = false;
 	var current_record: HitRecord = undefined;
 	var closest_so_far = t_max;
-	for (world.list.items) |sphere| {
+	for (world.list.items) |*sphere| {
 		if (hitSphere(sphere, ray, t_min, closest_so_far)) |record| {
 			has_hit_anything = true;
 			closest_so_far = record.ray_length;

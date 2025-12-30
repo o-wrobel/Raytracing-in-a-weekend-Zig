@@ -244,7 +244,7 @@ test "BMP test" {
 
 	const config = render.Renderer.test_config;
 
-	var scene: Scene = try .getExampleScene(config.image_width, config.image_height, test_allocator);
+	var scene: RayTracer.Scene = try .loadFromFile("my_scene.json", config.image_width, config.image_height, test_allocator);
 	defer scene.deinit(test_allocator);
 
 	try renderToFile(
