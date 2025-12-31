@@ -13,6 +13,9 @@ const Ray = utils.Ray;
 const Sphere = World.Sphere;
 const Material = mat.Material;
 
+const MaterialJson = mat.MaterialJson;
+const SphereJson = World.SphereJson;
+
 camera: Camera,
 world: World,
 
@@ -53,10 +56,13 @@ pub fn loadFromFile(filename: []const u8, allocator: std.mem.Allocator) !Scene {
 	);
 	defer parsed.deinit();
 
-	const spheres = try initSpheresJson(parsed.value.bodies, allocator);
-	defer allocator.free(spheres);
+	const materials = parsed.value.materials;
 
-	const world = try World.init(spheres, allocator);
+	const spheres = parsed.value.bodies;
+	// defer allocator.free(spheres);
+
+	const world = try World.init(materials, spheres, allocator);
+	// defer world.deinit(allocator);
 	const camera = try Camera.getFromJson(parsed.value.camera);
 
 	return .{
@@ -164,16 +170,8 @@ pub const Camera = struct {
 
 const SceneJson = struct {
 	camera: CameraJson,
+	materials: []MaterialJson,
 	bodies: []SphereJson
-};
-
-const SphereJson = struct {
-	center: Vector3,
-	radius: f32
-};
-
-const BodiesJson = struct {
-	bodies: []World.Body
 };
 
 const CameraJson = struct {

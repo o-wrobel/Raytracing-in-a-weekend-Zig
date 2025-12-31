@@ -72,3 +72,42 @@ pub const Material = union (enum) {
 
 	pub const default = Lambertian.init(.init(1, 0, 0));
 };
+
+pub const MaterialJson = struct {
+	name: ?[]const u8,
+	type: ?[]const u8,
+
+	albedo: ?Vector3,
+	fuzziness: ?f32,
+	refractive_index: ?f32,
+};
+
+pub fn buildMaterial(material_json: MaterialJson) !Material {
+	if (std.mem.eql(u8, material_json.type.?, "lambertian")) {
+		return Material.Lambertian.init(
+			material_json.albedo
+			orelse return error.MissingField,
+		);
+	}
+	if (std.mem.eql(u8, material_json.type.?, "metal")) {
+		return Material.Metal.init(
+			material_json.albedo
+			orelse return error.MissingField
+		);
+	}
+	if (std.mem.eql(u8, material_json.type.?, "fuzzy_metal")) {
+		return Material.FuzzyMetal.init(
+			material_json.albedo
+			orelse return error.MissingField,
+			material_json.fuzziness
+			orelse return error.MissingField,
+		);
+	}
+	if (std.mem.eql(u8, material_json.type.?, "dielectric")) {
+		return Material.Dielectric.init(
+			material_json.refractive_index
+			orelse return error.MissingField,
+		);
+	}
+	return error.InvalidEnumTag;
+}

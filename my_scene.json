@@ -1,26 +1,60 @@
 {
 	"camera": {
 		"center_point": [-4.7, 1, 1.5],
-		"focus_point": [0, 0, -1],
-		"vertical_fov": 80,
-		"defocus_angle": 1
+		"focus_point": [0, 0.5, -2.8],
+		"vertical_fov": 30,
+		"defocus_angle": 0
 	},
+	"materials": [
+		{
+			"name": "ground",
+			"type": "lambertian",
+			"albedo": [0.3, 1, 0.05],
+			"fuzziness": null,
+			"refractive_index": null
+		},
+		{
+			"name": "red",
+			"type": "lambertian",
+			"albedo": [1, 0, 0],
+			"fuzziness": null,
+			"refractive_index": null
+		},
+		{
+			"name": "blue_fuzzy",
+			"type": "fuzzy_metal",
+			"albedo": [0, 0, 1],
+			"fuzziness": 0.2,
+			"refractive_index": null
+		},
+		{
+			"name": "glass",
+			"type": "dielectric",
+			"albedo": null,
+			"fuzziness": null,
+			"refractive_index": 0.5
+		}
+	],
 	"bodies": [
 		{
 			"center": [0, -100.5, 0],
-			"radius": 100
+			"radius": 100,
+			"material": "ground"
 		},
 		{
 			"center": [1, 0, -1.2],
-			"radius": 0.5
+			"radius": 0.5,
+			"material": "red"
 		},
 		{
 			"center": [-1.2, 0, -0.9],
-			"radius": 0.5
+			"radius": 0.5,
+			"material": "glass"
 		},
 		{
 			"center": [-0.3, 0.35, -5],
-			"radius": 2
+			"radius": 2,
+			"material": "blue_fuzzy"
 		}
 
 	]

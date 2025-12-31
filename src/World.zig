@@ -1,14 +1,28 @@
 const std = @import("std");
 const utils = @import("utils.zig");
-const materials = @import("material.zig");
+const mt = @import("material.zig");
 
 const sqrt = std.math.sqrt;
 const Vector3 = utils.Vector3;
 const Color = utils.Color;
 const Ray = utils.Ray;
-pub const Material = materials.Material;
+pub const Material = mt.Material;
 pub const Body = Sphere;
 pub const World = @This();
+const MaterialJson = mt.MaterialJson;
+
+pub const SphereJson = struct {
+	center: Vector3,
+	radius: f32,
+	material: []const u8,
+};
+
+pub fn buildSphere(sphere_json: SphereJson, material_map: *const std.StringHashMap(*const Material)) !Sphere {
+	const mat = material_map.get(sphere_json.material)
+		orelse return error.UnknownMaterial;
+
+	return .init(sphere_json.center, sphere_json.radius, mat);
+}
 
 pub const test_bodies = blk: {
 	const ground_material = Material.Lambertian.init(.init(0.3, 0.9, 0.1));
@@ -43,20 +57,41 @@ pub const test_bodies = blk: {
 	break :blk &spheres;
 };
 
+materials: []Material,
 bodies: std.ArrayList(Sphere),
 
-pub fn init(init_list: []const Sphere, allocator: std.mem.Allocator) !World {
-	var list: std.ArrayList(Sphere) = .empty;
-	for (init_list) |body| {
-		try list.append(allocator, body);
+pub fn init(materials: []MaterialJson, bodies: []SphereJson, allocator: std.mem.Allocator) !World {
+	var materials_list = try allocator.alloc(Material, materials.len);
+	errdefer allocator.free(materials_list);
+
+	var material_map = std.StringHashMap(*const Material).init(allocator);
+	defer material_map.deinit();
+
+	for (materials, 0..) |m, i| {
+		materials_list[i] = try mt.buildMaterial(m);
+		try material_map.put(m.name.?, &materials_list[i]);
+	}
+
+	var bodies_list: std.ArrayList(Sphere) = .empty;
+	for (bodies) |body| {
+		const m = (
+			material_map.get(body.material)
+			orelse return error.UnknownMaterial
+		);
+		try bodies_list.append(
+			allocator,
+			.init(body.center, body.radius, m)
+		);
 	}
 
 	return .{
-		.bodies = list
+		.materials = materials_list,
+		.bodies = bodies_list
 	};
 }
 
 pub fn deinit(self: *World, allocator: std.mem.Allocator) void {
+	allocator.free(self.materials);
 	self.bodies.deinit(allocator);
 }
 
