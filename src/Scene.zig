@@ -56,13 +56,10 @@ pub fn loadFromFile(filename: []const u8, allocator: std.mem.Allocator) !Scene {
 	);
 	defer parsed.deinit();
 
-	const materials = parsed.value.materials;
-
-	const spheres = parsed.value.bodies;
-	// defer allocator.free(spheres);
-
-	const world = try World.init(materials, spheres, allocator);
-	// defer world.deinit(allocator);
+	const world = try World.init(
+		parsed.value.materials,
+		parsed.value.bodies,
+		allocator);
 	const camera = try Camera.getFromJson(parsed.value.camera);
 
 	return .{
@@ -96,7 +93,7 @@ pub const Camera = struct {
 	defocus_disk_v: Vector3,
 
 	pub fn init(config: Config) Camera {
-		const focal_length = config.focus_distance
+		const focal_length = config.focus_distance //TODO: Figure this out
 			orelse Vector3.subtract(&config.center_position, &config.focus_point).magnitude();
 
 		const v_up: Vector3 = .init(0, 1, 0);
@@ -144,7 +141,7 @@ pub const Camera = struct {
 		const config: Camera.Config = .{
 			.center_position = json_config.center_point,
 			.defocus_angle = json_config.defocus_angle,
-			.focus_distance = null,
+			.focus_distance = json_config.focus_distance,
 			.focus_point = json_config.focus_point,
 			.vertical_fov = json_config.vertical_fov
 		};
@@ -177,6 +174,7 @@ const SceneJson = struct {
 const CameraJson = struct {
 	center_point: Vector3 = .init(0, 0, 0),
 	focus_point: Vector3 = .init(1, 1, 1),
+	focus_distance: ?f32 = null,
 	vertical_fov: f32 = 90,
 	defocus_angle: f32 = 1
 };

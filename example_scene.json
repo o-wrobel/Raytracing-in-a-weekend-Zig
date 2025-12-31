@@ -1,0 +1,93 @@
+{
+	"camera": {
+		"center_point": [-1.7, 1, 0.5],
+		"focus_point": [0.7, 0, -1.8],
+		"focus_distance": null,
+		"vertical_fov": 60,
+		"defocus_angle": 1
+	},
+	"materials": [
+		{
+			"name": "ground",
+			"type": "lambertian",
+			"albedo": [0.3, 1, 0.05],
+			"fuzziness": null,
+			"refractive_index": null
+		},
+		{
+			"name": "mirror",
+			"type": "metal",
+			"albedo": [0.7, 0.7, 0.7],
+			"fuzziness": null,
+			"refractive_index": null
+		},
+		{
+			"name": "red_fuzzy",
+			"type": "fuzzy_metal",
+			"albedo": [1, 0, 0],
+			"fuzziness": 0.3,
+			"refractive_index": null
+		},
+		{
+			"name": "blue_steel",
+			"type": "metal",
+			"albedo": [0.2, 0.2, 1],
+			"fuzziness": null,
+			"refractive_index": null
+		},
+		{
+			"name": "light_blue",
+			"type": "lambertian",
+			"albedo": [0.4, 0.4, 1],
+			"fuzziness": null,
+			"refractive_index": null
+		},
+		{
+			"name": "glass",
+			"type": "dielectric",
+			"albedo": null,
+			"fuzziness": null,
+			"refractive_index": 1.5
+		},
+		{
+			"name": "glass_bubble",
+			"type": "dielectric",
+			"albedo": null,
+			"fuzziness": null,
+			"refractive_index": 0.6666
+		}
+	],
+	"bodies": [
+		{
+			"center": [0, -100.5, 0],
+			"radius": 100,
+			"material": "ground"
+		},
+		{
+			"center": [-1.2, 0, -0.9],
+			"radius": 0.5,
+			"material": "blue_steel"
+		},
+		{
+			"center": [1, 0, -1.2],
+			"radius": 0.5,
+			"material": "red_fuzzy"
+		},
+		{
+			"center": [-0.3, 0.35, -5],
+			"radius": 2,
+			"material": "light_blue"
+		},
+		{
+			"center": [0.3, 0.35, -0.8],
+			"radius": 0.3,
+			"material": "glass"
+		},
+		{
+			"center": [0.3, 0.35, -0.8],
+			"radius": 0.28,
+			"material": "glass_bubble"
+		}
+
+	]
+}
