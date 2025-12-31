@@ -2,9 +2,9 @@ const std = @import("std");
 const RayTracer = @import("ray_tracing");
 
 const Args = struct { // Add file format parsing
-	filename: []const u8,
+	output_filename: []const u8,
 	render_config: RayTracer.RenderConfig,
-	world_file: ?[]const u8
+	world_filename: ?[]const u8
 };
 
 fn parseArgs(allocator: std.mem.Allocator) !Args {
@@ -28,10 +28,10 @@ fn parseArgs(allocator: std.mem.Allocator) !Args {
 		.samples_per_pixel = values[3]
 	};
 
-	var world_file: ?[]const u8 = null;
+	var world_filename: ?[]const u8 = null;
 	while (args.next()) |arg| {
 		if (std.mem.eql(u8, arg, "-w")) {
-			world_file = args.next() orelse
+			world_filename = args.next() orelse
 				return error.MissingWorldFilename;
 		} else {
 			return error.UnknownArgument;
@@ -39,9 +39,9 @@ fn parseArgs(allocator: std.mem.Allocator) !Args {
 	}
 
 	return .{
-		.filename = filename,
+		.output_filename = filename,
 		.render_config = config,
-		.world_file = world_file
+		.world_filename = world_filename
 	};
 }
 
@@ -51,15 +51,16 @@ pub fn main() !void {
 	const allocator = debug_allocator.allocator();
 
 	const args = try parseArgs(allocator);
-	const filename = args.filename;
+	const output_filename = args.output_filename;
+	const scene_filename = args.world_filename orelse "example_scene.json";
 
 	const config = args.render_config;
 
-	var scene: RayTracer.Scene = try .loadFromFile("example_scene.json", allocator);
+	var scene: RayTracer.Scene = try .loadFromFile(scene_filename, allocator);
 	defer scene.deinit(allocator);
 
 	try RayTracer.renderToFile(
-		filename,
+		output_filename,
 		&scene,
 		.{
 			.format = .bmp,

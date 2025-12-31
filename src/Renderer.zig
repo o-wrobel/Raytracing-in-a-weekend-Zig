@@ -88,6 +88,7 @@ pub fn render(self: *const Renderer, scene: *const Scene, buffer: []Rgb, seed: u
 
 	var pixel_index: u64 = 0;
 	for (0..ny) |j| {
+		std.log.info("Scanlines remaining: {}", .{ny - j});
 		for (0..nx) |i| {
 			var color: Vector3 = .init(0, 0, 0);
 
