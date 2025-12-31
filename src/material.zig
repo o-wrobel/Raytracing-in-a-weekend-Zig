@@ -71,18 +71,18 @@ pub const Material = union (enum) {
 	dielectric: Dielectric,
 
 	pub const default = Lambertian.init(.init(1, 0, 0));
+
+	pub const Json = struct {
+		name: ?[]const u8,
+		type: ?[]const u8,
+
+		albedo: ?Vector3,
+		fuzziness: ?f32,
+		refractive_index: ?f32,
+	};
 };
 
-pub const MaterialJson = struct {
-	name: ?[]const u8,
-	type: ?[]const u8,
-
-	albedo: ?Vector3,
-	fuzziness: ?f32,
-	refractive_index: ?f32,
-};
-
-pub fn buildMaterial(material_json: MaterialJson) !Material {
+pub fn buildMaterial(material_json: Material.Json) !Material {
 	if (std.mem.eql(u8, material_json.type.?, "lambertian")) {
 		return Material.Lambertian.init(
 			material_json.albedo

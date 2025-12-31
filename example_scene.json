@@ -2,8 +2,8 @@
 	"camera": {
 		"center_point": [-1.7, 1, 0.5],
 		"focus_point": [0.7, 0, -1.8],
-		"focus_distance": null,
-		"vertical_fov": 60,
+		"focus_distance": 3.2,
+		"vertical_fov": 40,
 		"defocus_angle": 1
 	},
 	"materials": [

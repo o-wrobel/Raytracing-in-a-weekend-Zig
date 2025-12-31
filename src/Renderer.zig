@@ -35,7 +35,7 @@ const Viewport = struct {
 		const theta = std.math.degreesToRadians(camera.vertical_fov);
 		const h = @tan(theta/2);
 
-		const viewport_height = 2*h*camera.focal_length;
+		const viewport_height = 2*h*camera.focus_distance;
 		const viewport_width = viewport_height * aspect_ratio;
 
 		const viewport_u: Vector3 = .scale(&camera.u, viewport_width);
