@@ -43,13 +43,13 @@ const Viewport = struct {
 
 		// const temp: Vector3 = .scale(&.add(viewport_u, viewport_v), 0.5);
 		const viewport_upper_left: Vector3 = .subtract(
-			&.subtract(&camera.center_position, &.scale(&camera.w, camera.getFocusDistance())),
+			&.subtract(&camera.center_position, &.scale(&camera.w, camera.focus_distance)),
 			&.scale(&.add(&viewport_u, &viewport_v), 0.5)
 		);
 
 		return .{
-			.frame_u= viewport_u,
-			.frame_v= viewport_v,
+			.frame_u = viewport_u,
+			.frame_v = viewport_v,
 			.upper_left_corner = viewport_upper_left
 		};
 	}

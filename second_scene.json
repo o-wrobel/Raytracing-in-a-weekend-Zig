@@ -4,7 +4,7 @@
 		"focus_point": [0, 0, -1],
 		"focus_distance": 3.4,
 		"vertical_fov": 20,
-		"defocus_angle": 10
+		"defocus_angle": 0
 	},
 	"materials": [
 		{
@@ -55,18 +55,18 @@
 			"material": "center"
 		},
 		{
-			"center": [-1, 0, -1],
+			"center": [1, 0, -1],
 			"radius": 0.5,
 			"material": "metal"
 		},
 		{
-			"center": [1, 0, -1],
-			"radius": 0.3,
+			"center": [-1, 0, -1],
+			"radius": 0.5,
 			"material": "glass"
 		},
 		{
-			"center": [1, 0, -1],
-			"radius": 0.26,
+			"center": [-1, 0, -1],
+			"radius": 0.45,
 			"material": "glass_bubble"
 		}
 
