@@ -1,17 +1,20 @@
 pub const Scene = @This();
 
 const std = @import("std");
-const utils = @import("utils.zig");
 pub const World = @import("World.zig");
 pub const Camera = @import("Camera.zig");
 
-const Vector3 = utils.Vector3;
-const Ray = utils.Ray;
+const Vector3 = @import("Vector3.zig");
+const Ray = @import("Ray.zig");
+const Color = Vector3.Color;
+
 const Sphere = World.Sphere;
 const Material = World.Material;
 
 camera: Camera,
 world: World,
+background_color1: Color = .init(1, 1, 1),
+background_color2: Color = .init(0.3, 0.5, 1),
 
 pub fn init(world: World, camera: Camera) Scene {
 	return .{

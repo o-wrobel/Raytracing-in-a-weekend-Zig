@@ -1,9 +1,9 @@
 const std = @import("std");
-const RayTracer = @import("ray_tracing");
+const rt = @import("ray_tracing");
 
 const Args = struct { // Add file format parsing
 	output_filename: []const u8,
-	render_config: RayTracer.RenderConfig,
+	render_config: rt.RenderConfig,
 	world_filename: ?[]const u8
 };
 
@@ -21,7 +21,7 @@ fn parseArgs(allocator: std.mem.Allocator) !Args {
 			return error.InvalidArgument;
 			value.* = try std.fmt.parseUnsigned(u32, arg, 10);
 	}
-	const config: RayTracer.RenderConfig = .{
+	const config: rt.RenderConfig = .{
 		.image_width = values[0],
 		.image_height = values[1],
 		.reflection_depth = values[2],
@@ -56,10 +56,10 @@ pub fn main() !void {
 
 	const config = args.render_config;
 
-	var scene: RayTracer.Scene = try .loadFromFile(scene_filename, allocator);
+	var scene: rt.Scene = try .loadFromFile(scene_filename, allocator);
 	defer scene.deinit(allocator);
 
-	try RayTracer.renderToFile(
+	try rt.renderToFile(
 		output_filename,
 		&scene,
 		.{

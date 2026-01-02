@@ -1,17 +1,15 @@
-const RayTracer = @This();
-
 const std = @import("std");
-const Renderer = @import("Renderer.zig");
+const render = @import("render.zig");
 const Scene = @import("Scene.zig");
 
-const Rgb = Renderer.Rgb;
+const Rgb = render.Rgb;
 
-pub const RenderConfig = Renderer.Renderer.Config;
+pub const RenderArgs = render.Args;
 
 pub const Args = struct {
 	format: ImageFormat = .bmp,
 	output_directory: []const u8 = "output",
-	render_config: RenderConfig = Renderer.test_config,
+	render_config: RenderArgs = test_render_args,
 };
 
 const ImageFormat = enum {
@@ -173,9 +171,7 @@ pub fn writeImage(writer: *std.Io.Writer, pixel_array: []Rgb, res_x: u32, res_y:
 	try writer.flush();
 }
 
-pub fn renderWorld(render_config: RenderConfig, scene: *const Scene, allocator: std.mem.Allocator) ![]Rgb{
-	const renderer: Renderer = .init(render_config);
-
+pub fn renderWorld(render_config: RenderArgs, scene: *const Scene, allocator: std.mem.Allocator) ![]Rgb{
 	var seed: u64 = undefined;
 	try std.posix.getrandom(std.mem.asBytes(&seed));
 
@@ -184,7 +180,7 @@ pub fn renderWorld(render_config: RenderConfig, scene: *const Scene, allocator: 
 	const pixel_count = 3 * res_x * res_y;
 	const pixel_buffer = try allocator.alloc(Rgb, pixel_count);
 
-	try renderer.render(scene, pixel_buffer, seed);
+	try render.render(render_config, scene, pixel_buffer, seed);
 	return pixel_buffer;
 }
 
@@ -231,10 +227,17 @@ pub fn renderToFile(filename: []const u8, scene: *const Scene, args: Args, alloc
 	std.log.info("File Saved!", .{});
 }
 
+pub const test_render_args = RenderArgs {
+	.image_width = 300,
+	.image_height = 150,
+	.samples_per_pixel = 10,
+	.reflection_depth = 50,
+};
+
 test "BMP test" {
 	const test_allocator = std.testing.allocator;
 
-	var scene: RayTracer.Scene = try .loadFromFile("example_scene.json", test_allocator);
+	var scene: Scene = try .loadFromFile("example_scene.json", test_allocator);
 	defer scene.deinit(test_allocator);
 
 	try renderToFile(
@@ -251,7 +254,7 @@ test "BMP test" {
 test "PPM test" {
 	const test_allocator = std.testing.allocator;
 
-	var scene: RayTracer.Scene = try .loadFromFile("example_scene.json", test_allocator);
+	var scene: Scene = try .loadFromFile("example_scene.json", test_allocator);
 	defer scene.deinit(test_allocator);
 
 	try renderToFile(
