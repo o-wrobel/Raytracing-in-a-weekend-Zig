@@ -1,10 +1,8 @@
 const std = @import("std");
-const utils = @import("utils.zig");
+const Ray = @import("Ray.zig");
 
-const sqrt = std.math.sqrt;
-const Vector3 = utils.Vector3;
-const Color = utils.Color;
-const Ray = utils.Ray;
+const Vector3 = @import("Vector3.zig");
+const Color = Vector3;
 
 pub const Material = union (enum) {
 	pub const Lambertian = struct {

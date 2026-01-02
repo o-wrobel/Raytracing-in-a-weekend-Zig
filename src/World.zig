@@ -2,12 +2,12 @@ pub const World = @This();
 
 const std = @import("std");
 const utils = @import("utils.zig");
+const Vector3 = @import("Vector3.zig");
+const Ray = @import("Ray.zig");
 const mt = @import("material.zig");
 
 const sqrt = std.math.sqrt;
-const Vector3 = utils.Vector3;
-const Color = utils.Color;
-const Ray = utils.Ray;
+const Color = Vector3;
 pub const Material = mt.Material;
 pub const Body = Sphere;
 
@@ -164,8 +164,8 @@ pub fn scatterOnMaterial(material: *const Material, ray_in: Ray, record: HitReco
 
 	switch (material.*) {
 		.lambertian => |m| {
-			var scattered_direction: Vector3 = .add(&record.normal, &utils.randomUnitVector(random));
-			if (utils.closeToZero(&scattered_direction)) scattered_direction = record.normal;
+			var scattered_direction: Vector3 = .add(&record.normal, &Vector3.randomUnitVector(random));
+			if (Vector3.isCloseToZero(&scattered_direction)) scattered_direction = record.normal;
 			scattered_ray = Ray.init(record.hit_point, scattered_direction);
 			color_attenuation = m.albedo;
 		},
@@ -178,7 +178,7 @@ pub fn scatterOnMaterial(material: *const Material, ray_in: Ray, record: HitReco
 			var reflected: Vector3 = .reflect(&ray_in.direction, &record.normal);
 			reflected = .add(
 				&reflected.normalized(),
-				&.scale(&utils.randomUnitVector(random), m.fuzziness)
+				&.scale(&Vector3.randomUnitVector(random), m.fuzziness)
 			);
 			scattered_ray = Ray.init(record.hit_point, reflected);
 			color_attenuation = m.albedo;

@@ -2,65 +2,24 @@ pub const Renderer = @This();
 
 const std = @import("std");
 const utils = @import("utils.zig");
-pub const Scene = @import("Scene.zig");
-pub const World = Scene.World;
+const Vector3 = @import("Vector3.zig");
+const Ray = @import("Ray.zig");
+const Scene = @import("Scene.zig");
+const World = Scene.World;
 
 const sqrt = std.math.sqrt;
-const getRatio = utils.simplify;
+const lerp = utils.lerp;
+const linearToGamma = utils.linearToGamma;
+const toRGB = utils.toRGB;
 const max_float = 1000000;
 
 pub const Rgb = [3]u8;
 pub const Camera = Scene.Camera;
-const Vector3 = utils.Vector3;
-const Color = utils.Color;
-const Ray = utils.Ray;
+const Color = Vector3;
 
 // Move this as a scene variable
 const bg_color1: Color = .init(1, 1, 1);
 const bg_color2: Color = .init(0.4, 0.7, 1);
-
-pub const Config = struct {
-	image_width: u32,
-	image_height: u32,
-	samples_per_pixel: u32,
-	reflection_depth: u32
-};
-
-const Viewport = struct {
-	frame_u: Vector3,
-	frame_v: Vector3,
-	upper_left_corner: Vector3,
-
-	pub fn init(camera: *const Camera, aspect_ratio: f32) Viewport {
-		const theta = std.math.degreesToRadians(camera.vertical_fov);
-		const h = @tan(theta/2);
-
-		const viewport_height = 2*h*camera.focus_distance;
-		const viewport_width = viewport_height * aspect_ratio;
-
-		const viewport_u: Vector3 = .scale(&camera.u, viewport_width);
-		const viewport_v: Vector3 = .scale(&camera.v, -viewport_height);
-
-		// const temp: Vector3 = .scale(&.add(viewport_u, viewport_v), 0.5);
-		const viewport_upper_left: Vector3 = .subtract(
-			&.subtract(&camera.center_position, &.scale(&camera.w, camera.focus_distance)),
-			&.scale(&.add(&viewport_u, &viewport_v), 0.5)
-		);
-
-		return .{
-			.frame_u = viewport_u,
-			.frame_v = viewport_v,
-			.upper_left_corner = viewport_upper_left
-		};
-	}
-};
-
-pub const test_config = Renderer.Config {
-	.image_width = 300,
-	.image_height = 150,
-	.samples_per_pixel = 10,
-	.reflection_depth = 50,
-};
 
 config_data: Config,
 
@@ -128,7 +87,7 @@ fn colorFromRay(ray: Ray, max_depth: u32, current_depth: u32, world: *const Worl
 			);
 			return Vector3.multiply(&color_from_ray, &color_attenuation);
 		}
-		const direction: Vector3 = .add(&record.normal, &utils.randomUnitVector(random));
+		const direction: Vector3 = .add(&record.normal, &Vector3.randomUnitVector(random));
 		return .scale(
 			&colorFromRay(
 				.init(record.hit_point, direction),
@@ -169,24 +128,45 @@ fn castRay(camera: *const Camera, viewport: *const Viewport, u: f32, v: f32, ran
 	);
 }
 
-fn lerp(color1: Vector3, color2: Vector3, t: f32) Vector3 {
-	// Linear interpolation (LERP) between two given colors
-	// A lerp is always of the form:
-	// 'blended_value = (1-t)*start_value + t*end_value', where t = (0; 1)
-	return .add(
-		&.scale(&color1, (1 - t)),
-		&.scale(&color2, t)
-	);
-}
+const Viewport = struct {
+	frame_u: Vector3,
+	frame_v: Vector3,
+	upper_left_corner: Vector3,
 
-fn toRGB(color: Vector3) [3]u8 {
-	return .{
-		@intFromFloat(color.r() * 255.999),
-		@intFromFloat(color.g() * 255.999),
-		@intFromFloat(color.b() * 255.999),
-	};
-}
+	pub fn init(camera: *const Camera, aspect_ratio: f32) Viewport {
+		const theta = std.math.degreesToRadians(camera.vertical_fov);
+		const h = @tan(theta/2);
 
-fn linearToGamma(linear_component: f32) f32 {
-	return if (linear_component > 0) sqrt(linear_component) else 0;
-}
+		const viewport_height = 2*h*camera.focus_distance;
+		const viewport_width = viewport_height * aspect_ratio;
+
+		const viewport_u: Vector3 = .scale(&camera.u, viewport_width);
+		const viewport_v: Vector3 = .scale(&camera.v, -viewport_height);
+
+		// const temp: Vector3 = .scale(&.add(viewport_u, viewport_v), 0.5);
+		const viewport_upper_left: Vector3 = .subtract(
+			&.subtract(&camera.center_position, &.scale(&camera.w, camera.focus_distance)),
+			&.scale(&.add(&viewport_u, &viewport_v), 0.5)
+		);
+
+		return .{
+			.frame_u = viewport_u,
+			.frame_v = viewport_v,
+			.upper_left_corner = viewport_upper_left
+		};
+	}
+};
+
+pub const Config = struct {
+	image_width: u32,
+	image_height: u32,
+	samples_per_pixel: u32,
+	reflection_depth: u32
+};
+
+pub const test_config = Renderer.Config {
+	.image_width = 300,
+	.image_height = 150,
+	.samples_per_pixel = 10,
+	.reflection_depth = 50,
+};

@@ -2,11 +2,11 @@ const RayTracer = @This();
 
 const std = @import("std");
 const Renderer = @import("Renderer.zig");
+const Scene = @import("Scene.zig");
 
 const Rgb = Renderer.Rgb;
 
 pub const RenderConfig = Renderer.Renderer.Config;
-pub const Scene = Renderer.Scene;
 
 pub const Args = struct {
 	format: ImageFormat = .bmp,

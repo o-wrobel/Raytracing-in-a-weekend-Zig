@@ -1,11 +1,10 @@
 pub const Camera = @This();
 
 const std = @import("std");
-const utils = @import("utils.zig");
-pub const World = @import("World.zig");
+const Vector3 = @import("Vector3.zig");
+const Ray = @import("Ray.zig");
+const World = @import("World.zig");
 
-const Vector3 = utils.Vector3;
-const Ray = utils.Ray;
 const Sphere = World.Sphere;
 const Material = World.Material;
 
@@ -62,7 +61,7 @@ pub fn init(config: Config) Camera {
 
 pub fn getDefocusDiskSample(self: *const Camera, random: std.Random) Vector3 { //Change this to point
 	//Returns a random point in the camera defocus disk
-	const p = utils.randomOnUnitDisk(random);
+	const p = Vector3.randomOnUnitDisk(random);
 	return .add(
 		&.add(
 			&self.center_position,
