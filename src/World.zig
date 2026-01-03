@@ -1,7 +1,6 @@
 pub const World = @This();
 
 const std = @import("std");
-const utils = @import("utils.zig");
 const Vector3 = @import("Vector3.zig");
 const Ray = @import("Ray.zig");
 const mt = @import("material.zig");

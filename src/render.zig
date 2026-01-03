@@ -1,5 +1,4 @@
 const std = @import("std");
-const utils = @import("utils.zig");
 const Vector3 = @import("Vector3.zig");
 const Ray = @import("Ray.zig");
 const Scene = @import("Scene.zig");
@@ -7,16 +6,16 @@ const World = Scene.World;
 const Camera = Scene.Camera;
 const Color = Vector3.Color;
 
-const lerp = utils.lerp;
-const linearToGamma = utils.linearToGamma;
-const toRGB = utils.toRGB;
 const max_float = 1000000;
 
 pub const Rgb = [3]u8;
 
-// Move this to be a Scene variable
-const bg_color1: Color = .init(1, 1, 1);
-const bg_color2: Color = .init(0.4, 0.7, 1);
+pub const Args = struct {
+	image_width: u32,
+	image_height: u32,
+	samples_per_pixel: u32,
+	reflection_depth: u32
+};
 
 const Viewport = struct {
 	frame_u: Vector3,
@@ -68,13 +67,6 @@ const Viewport = struct {
 			.pixel_delta_v = pixel_delta_v
 		};
 	}
-};
-
-pub const Args = struct {
-	image_width: u32,
-	image_height: u32,
-	samples_per_pixel: u32,
-	reflection_depth: u32
 };
 
 pub fn render(config: Args, scene: *const Scene, buffer: []Rgb, seed: u64) !void {
@@ -143,7 +135,7 @@ fn colorFromRay(ray: Ray, max_depth: u32, current_depth: u32, scene: *const Scen
 		// Background
 		const normalized_direction: Vector3 = .normalized(ray.direction);
 		const t = (normalized_direction.y() + 1.0) / 2; // y normalized to (0; 1)
-		return lerp(bg_color1, bg_color2, t);
+		return lerp(scene.background_color1, scene.background_color2, t);
 	}
 }
 
@@ -167,4 +159,28 @@ fn castRay(camera: *const Camera, viewport: *const Viewport, u: f32, v: f32, ran
 			&camera.center_position
 		)
 	);
+}
+
+// Helper functions
+
+fn lerp(color1: Color, color2: Color, t: f32) Color {
+	// Linear interpolation (LERP) between two given colors
+	// A lerp is always of the form:
+	// 'blended_value = (1-t)*start_value + t*end_value', where t = (0; 1)
+	return .add(
+		&.scale(&color1, (1 - t)),
+		&.scale(&color2, t)
+	);
+}
+
+fn toRGB(color: Color) [3]u8 {
+	return .{
+		@intFromFloat(color.r() * 255.999),
+		@intFromFloat(color.g() * 255.999),
+		@intFromFloat(color.b() * 255.999),
+	};
+}
+
+fn linearToGamma(linear_component: f32) f32 {
+	return if (linear_component > 0) std.math.sqrt(linear_component) else 0;
 }
