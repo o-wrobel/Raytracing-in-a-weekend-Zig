@@ -4,18 +4,20 @@ const zmg = @import("zigimg");
 const Pixel = Vector3; //0..255
 const Bitmap = []Pixel;
 
-const width = 200;
-const height = 200;
+pub const Config = struct {
+	image_width: usize,
+	image_height: usize
+};
 
-fn render(allocator: std.mem.Allocator) ![]u8 {
-	const buffer = try allocator.alloc(u8, width*height * 3);
+fn render(allocator: std.mem.Allocator, config: Config) ![]u8 {
+	const buffer = try allocator.alloc(u8, config.image_width*config.image_height * 3);
 	var i: usize = 0;
 
-	const width_f: f32 = @floatFromInt(width);
-	const height_f: f32 = @floatFromInt(height);
+	const width_f: f32 = @floatFromInt(config.image_width);
+	const height_f: f32 = @floatFromInt(config.image_height);
 
-	for (0..height) |y| {
-		for (0..width) |x| {
+	for (0..config.image_width) |y| {
+		for (0..config.image_height) |x| {
 			const yf: f32 = @floatFromInt(y);
 			const xf: f32 = @floatFromInt(x);
 
@@ -37,14 +39,15 @@ fn render(allocator: std.mem.Allocator) ![]u8 {
 	return buffer;
 }
 
-pub fn writeImage(filename: []const u8, allocator: std.mem.Allocator) !void {
+pub fn writeImage(filename: []const u8, allocator: std.mem.Allocator, config: Config) !void {
 	const file = try std.fs.cwd().createFile(filename, .{});
 	defer file.close();
 
-	const raw_pixels = try render(allocator);
+	std.log.info("Rendering Image...", .{});
+	const raw_pixels = try render(allocator, config);
 	defer allocator.free(raw_pixels);
 
-	var image = try zmg.Image.fromRawPixels(allocator, width, height, raw_pixels, .rgb24);
+	var image = try zmg.Image.fromRawPixels(allocator, config.image_width, config.image_height, raw_pixels, .rgb24);
 	defer image.deinit(allocator);
 
 	var write_buffer: [zmg.io.DEFAULT_BUFFER_SIZE]u8 = undefined;
