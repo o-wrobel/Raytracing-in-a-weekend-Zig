@@ -10,12 +10,19 @@ pub fn build(b: *std.Build) void {
     );
     const vec_mod = vec_dep.module("simplevectors");
 
+    const zigimg_dependency = b.dependency("zigimg", .{
+        .target = target,
+        .optimize = optimize,
+    });
+    const zigimg_mod = zigimg_dependency.module("zigimg");
+
     const mod = b.addModule("ray_tracing", .{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
     });
 
     mod.addImport("simplevectors", vec_mod);
+    mod.addImport("zigimg", zigimg_mod);
 
     // EXECUTABLE
     const exe = b.addExecutable(.{
