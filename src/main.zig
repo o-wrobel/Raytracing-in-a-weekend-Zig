@@ -6,7 +6,7 @@ pub fn main() !void {
 	const allocator = debug_alloc.allocator();
 	const config: rt.Config = .{
 		.image_width = 400,
-		.image_height = 400
+		.image_height = 225
 	};
 	try rt.writeImage("output.png", allocator, config);
 }
