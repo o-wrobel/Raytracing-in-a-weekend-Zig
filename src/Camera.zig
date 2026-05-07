@@ -33,8 +33,8 @@ pub const Config = struct {
 
 pub fn init(config: Config) Camera {
 	const v_up: Vector3 = .init(0, 1, 0);
-	const w = Vector3.subtract(config.look_from, config.look_at).normalized();
-	const u = Vector3.cross(v_up, w).normalized();
+	const w = Vector3.sub(config.look_from, config.look_at).norm();
+	const u = Vector3.cross(v_up, w).norm();
 	const v = Vector3.cross(w, u);
 
 	const defocus_radius = (

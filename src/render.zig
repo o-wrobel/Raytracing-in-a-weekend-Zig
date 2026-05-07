@@ -41,8 +41,8 @@ const Viewport = struct {
 		const viewport_u: Vector3 = .scale(camera.u, viewport_width);
 		const viewport_v: Vector3 = .scale(camera.v, -viewport_height);
 
-		const viewport_upper_left: Vector3 = .subtract(
-			.subtract(camera.center_position, .scale(camera.w, camera.focus_distance)),
+		const viewport_upper_left: Vector3 = .sub(
+			.sub(camera.center_position, .scale(camera.w, camera.focus_distance)),
 			.scale(.add(viewport_u, viewport_v), 0.5)
 		);
 
@@ -118,9 +118,9 @@ fn colorFromRay(ray: Ray, max_depth: u32, current_depth: u32, scene: *const Scen
 				scene,
 				random
 			);
-			return Vector3.multiply(color_from_ray, color_attenuation);
+			return Vector3.mul(color_from_ray, color_attenuation);
 		}
-		const direction: Vector3 = .add(record.normal, Vector3.randomUnitVector(random.*));
+		const direction: Vector3 = .add(record.normal, Vector3.randomUnitVec(random.*));
 		return .scale(
 			colorFromRay(
 				.init(record.hit_point, direction),
@@ -133,7 +133,7 @@ fn colorFromRay(ray: Ray, max_depth: u32, current_depth: u32, scene: *const Scen
 		);
 	} else {
 		// Background
-		const normalized_direction: Vector3 = .normalized(ray.direction);
+		const normalized_direction: Vector3 = .norm(ray.direction);
 		const t = (normalized_direction.y() + 1.0) / 2; // y normalized to (0; 1)
 		return lerp(scene.background_color1, scene.background_color2, t);
 	}
@@ -151,7 +151,7 @@ fn castRay(camera: *const Camera, viewport: *const Viewport, u: f32, v: f32, ran
 
 	return Ray.init(
 		origin,
-		.subtract(
+		.sub(
 			.add(
 				.add(temp1, temp2),
 				viewport.upper_left_corner
