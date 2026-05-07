@@ -1,4 +1,4 @@
 .zig-cache
 zig-out
-*.ppm
-*.bmp
+zig-pkg
+output

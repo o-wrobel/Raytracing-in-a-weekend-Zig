@@ -1,6 +1,6 @@
 const std = @import("std");
 const render = @import("render.zig");
-const Scene = @import("Scene.zig");
+pub const Scene = @import("Scene.zig");
 
 const Rgb = render.Rgb;
 
@@ -171,9 +171,8 @@ pub fn writeImage(writer: *std.Io.Writer, pixel_array: []Rgb, res_x: u32, res_y:
 	try writer.flush();
 }
 
-pub fn renderWorld(render_config: RenderArgs, scene: *const Scene, allocator: std.mem.Allocator) ![]Rgb{
-	var seed: u64 = undefined;
-	try std.posix.getrandom(std.mem.asBytes(&seed));
+pub fn renderWorld(render_config: RenderArgs, scene: *const Scene, random: std.Random, allocator: std.mem.Allocator) ![]Rgb{
+	const seed = random.int(u64);
 
 	const res_x = render_config.image_width;
 	const res_y = render_config.image_height;
@@ -184,15 +183,16 @@ pub fn renderWorld(render_config: RenderArgs, scene: *const Scene, allocator: st
 	return pixel_buffer;
 }
 
-pub fn renderToFile(filename: []const u8, scene: *const Scene, args: Args, allocator: std.mem.Allocator) !void {
+pub fn renderToFile(filename: []const u8, scene: *const Scene, args: Args, io: std.Io, allocator: std.mem.Allocator) !void {
 	std.log.info("Rendering Image...", .{});
-	const image = try renderWorld(args.render_config, scene, allocator);
+	const random = (std.Random.IoSource{.io = io}).interface();
+	const image = try renderWorld(args.render_config, scene, random, allocator);
 	defer allocator.free(image);
 	std.log.info("Image rendered successfully!", .{});
 
 	std.log.info("Saving render file...", .{});
-	const output_directory = try std.fs.cwd().openDir(args.output_directory, .{});
-	var file = try output_directory.createFile(filename, .{});
+	const output_directory = try std.Io.Dir.cwd().openDir(io, args.output_directory, .{});
+	var file = try output_directory.createFile(io, filename, .{});
 
 	const buffer_size = getWriterBufferSize(
 		args.render_config.image_width,
@@ -202,7 +202,7 @@ pub fn renderToFile(filename: []const u8, scene: *const Scene, args: Args, alloc
 	const writer_buffer = try allocator.alloc(u8, buffer_size);
 	defer allocator.free(writer_buffer);
 
-	var file_writer = file.writer(writer_buffer);
+	var file_writer = file.writer(io, writer_buffer);
 
 	// Write
 	switch (args.format) {
@@ -236,8 +236,9 @@ pub const test_render_args = RenderArgs {
 
 test "BMP test" {
 	const test_allocator = std.testing.allocator;
+	const io = std.testing.io;
 
-	var scene: Scene = try .loadFromFile("example_scene.json", test_allocator);
+	var scene: Scene = try .loadFromFile("example_scene.json", io, test_allocator);
 	defer scene.deinit(test_allocator);
 
 	try renderToFile(
@@ -247,14 +248,16 @@ test "BMP test" {
 			.format = .bmp,
 			.output_directory = "output/test-output",
 		},
+		io,
 		test_allocator
 	);
 }
 
 test "PPM test" {
 	const test_allocator = std.testing.allocator;
+	const io = std.testing.io;
 
-	var scene: Scene = try .loadFromFile("example_scene.json", test_allocator);
+	var scene: Scene = try .loadFromFile("example_scene.json", io, test_allocator);
 	defer scene.deinit(test_allocator);
 
 	try renderToFile(
@@ -264,6 +267,7 @@ test "PPM test" {
 			.format = .ppm,
 			.output_directory = "output/test-output",
 		},
+		io,
 		test_allocator
 	);
 }

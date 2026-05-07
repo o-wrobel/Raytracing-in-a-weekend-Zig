@@ -27,16 +27,10 @@ pub fn deinit(self: *Scene, allocator: std.mem.Allocator) void {
 	self.world.deinit(allocator);
 }
 
-pub fn loadFromFile(filename: []const u8, allocator: std.mem.Allocator) !Scene {
-	const file = try std.fs.cwd().openFile(filename, .{});
-	const file_size = (try file.stat()).size;
-
-	std.log.info("Loading scene - {s}...", .{filename});
-	const content = try allocator.alloc(u8, file_size);
+pub fn loadFromFile(filename: []const u8, io: std.Io, allocator: std.mem.Allocator) !Scene {
+	const content = try std.Io.Dir.cwd().readFileAlloc(io, filename, allocator, .unlimited);
 	defer allocator.free(content);
-
-	var reader = file.reader(content);
-	try reader.interface.fill(file_size);
+	std.log.info("Loading scene - {s}...", .{filename});
 
 	const parsed = try std.json.parseFromSlice(
 		SceneJson,
