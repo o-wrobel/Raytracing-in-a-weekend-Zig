@@ -1,4 +1,9 @@
 .zig-cache
 zig-out
+<<<<<<< HEAD
 zig-pkg
 output
+=======
+output/*
+output.*
+>>>>>>> rewrite

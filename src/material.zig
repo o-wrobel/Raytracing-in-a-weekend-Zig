@@ -1,7 +1,7 @@
 const std = @import("std");
 const Ray = @import("Ray.zig");
 
-const Vector3 = @import("Vector3.zig");
+const Vector3 = @import("simplevectors").Vector3;
 const Color = Vector3;
 
 pub const Material = union (enum) {

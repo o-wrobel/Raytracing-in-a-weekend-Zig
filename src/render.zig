@@ -1,10 +1,10 @@
 const std = @import("std");
-const Vector3 = @import("Vector3.zig");
+const Vector3 = @import("simplevectors").Vector3;
 const Ray = @import("Ray.zig");
 const Scene = @import("Scene.zig");
 const World = Scene.World;
 const Camera = Scene.Camera;
-const Color = Vector3.Color;
+const Color = Vector3;
 
 const max_float = 1000000;
 
@@ -38,21 +38,21 @@ const Viewport = struct {
 		const viewport_height = 2*h*camera.focus_distance;
 		const viewport_width = viewport_height * aspect_ratio;
 
-		const viewport_u: Vector3 = .scale(&camera.u, viewport_width);
-		const viewport_v: Vector3 = .scale(&camera.v, -viewport_height);
+		const viewport_u: Vector3 = .scale(camera.u, viewport_width);
+		const viewport_v: Vector3 = .scale(camera.v, -viewport_height);
 
 		const viewport_upper_left: Vector3 = .subtract(
-			&.subtract(&camera.center_position, &.scale(&camera.w, camera.focus_distance)),
-			&.scale(&.add(&viewport_u, &viewport_v), 0.5)
+			.subtract(camera.center_position, .scale(camera.w, camera.focus_distance)),
+			.scale(.add(viewport_u, viewport_v), 0.5)
 		);
 
 		// Pixel data
 		const pixel_delta_u = viewport_u.scale(1/@as(f32, @floatFromInt(image_width)));
 		const pixel_delta_v = viewport_u.scale(1/@as(f32, @floatFromInt(image_height)));
 		const pixel_origin_position: Vector3 = .add(
-			&viewport_upper_left,
-			&.scale(
-				&.add(&pixel_delta_u, &pixel_delta_v),
+			viewport_upper_left,
+			.scale(
+				.add(pixel_delta_u, pixel_delta_v),
 				0.5
 			)
 		);
@@ -89,9 +89,9 @@ pub fn render(config: Args, scene: *const Scene, buffer: []Rgb, seed: u64) !void
 				const v: f32 = (@as(f32, @floatFromInt(j)) + random.float(f32)) / @as(f32, @floatFromInt(ny));
 
 				const ray = castRay(&scene.camera, &viewport, u, v, random);
-				color = .add(&color, &colorFromRay(ray, config.reflection_depth, 0, scene, &random));
+				color = .add(color, colorFromRay(ray, config.reflection_depth, 0, scene, &random));
 			}
-			color = .scale(&color, 1/@as(f32, @floatFromInt(config.samples_per_pixel)));
+			color = .scale(color, 1/@as(f32, @floatFromInt(config.samples_per_pixel)));
 
 			const r = linearToGamma(color.x());
 			const g = linearToGamma(color.y());
@@ -118,11 +118,11 @@ fn colorFromRay(ray: Ray, max_depth: u32, current_depth: u32, scene: *const Scen
 				scene,
 				random
 			);
-			return Vector3.multiply(&color_from_ray, &color_attenuation);
+			return Vector3.multiply(color_from_ray, color_attenuation);
 		}
-		const direction: Vector3 = .add(&record.normal, &Vector3.randomUnitVector(random));
+		const direction: Vector3 = .add(record.normal, Vector3.randomUnitVector(random.*));
 		return .scale(
-			&colorFromRay(
+			colorFromRay(
 				.init(record.hit_point, direction),
 				max_depth,
 				current_depth + 1,
@@ -141,8 +141,8 @@ fn colorFromRay(ray: Ray, max_depth: u32, current_depth: u32, scene: *const Scen
 
 fn castRay(camera: *const Camera, viewport: *const Viewport, u: f32, v: f32, random: std.Random) Ray {
 	// Construct ray originating from the defocus disk pointing at random sample point
-	const temp1: Vector3 = .scale(&viewport.frame_u, u);
-	const temp2: Vector3 = .scale(&viewport.frame_v, v);
+	const temp1: Vector3 = .scale(viewport.frame_u, u);
+	const temp2: Vector3 = .scale(viewport.frame_v, v);
 
 	const origin = (
 		if (camera.defocus_angle < 0) camera.center_position
@@ -152,11 +152,11 @@ fn castRay(camera: *const Camera, viewport: *const Viewport, u: f32, v: f32, ran
 	return Ray.init(
 		origin,
 		.subtract(
-			&.add(
-				&.add(&temp1, &temp2),
-				&viewport.upper_left_corner
+			.add(
+				.add(temp1, temp2),
+				viewport.upper_left_corner
 			),
-			&camera.center_position
+			camera.center_position
 		)
 	);
 }
@@ -168,8 +168,8 @@ fn lerp(color1: Color, color2: Color, t: f32) Color {
 	// A lerp is always of the form:
 	// 'blended_value = (1-t)*start_value + t*end_value', where t = (0; 1)
 	return .add(
-		&.scale(&color1, (1 - t)),
-		&.scale(&color2, t)
+		.scale(color1, (1 - t)),
+		.scale(color2, t)
 	);
 }
 

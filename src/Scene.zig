@@ -4,9 +4,9 @@ const std = @import("std");
 pub const World = @import("World.zig");
 pub const Camera = @import("Camera.zig");
 
-const Vector3 = @import("Vector3.zig");
+const Vector3 = @import("simplevectors").Vector3;
 const Ray = @import("Ray.zig");
-const Color = Vector3.Color;
+const Color = Vector3;
 
 const Sphere = World.Sphere;
 const Material = World.Material;

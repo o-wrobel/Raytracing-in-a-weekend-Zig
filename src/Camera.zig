@@ -1,7 +1,7 @@
 pub const Camera = @This();
 
 const std = @import("std");
-const Vector3 = @import("Vector3.zig");
+const Vector3 = @import("simplevectors").Vector3;
 const Ray = @import("Ray.zig");
 const World = @import("World.zig");
 
@@ -33,16 +33,16 @@ pub const Config = struct {
 
 pub fn init(config: Config) Camera {
 	const v_up: Vector3 = .init(0, 1, 0);
-	const w = Vector3.subtract(&config.look_from, &config.look_at).normalized();
-	const u = Vector3.cross(&v_up, &w).normalized();
-	const v = Vector3.cross(&w, &u);
+	const w = Vector3.subtract(config.look_from, config.look_at).normalized();
+	const u = Vector3.cross(v_up, w).normalized();
+	const v = Vector3.cross(w, u);
 
 	const defocus_radius = (
 		config.focus_distance *
 		@tan(std.math.degreesToRadians(config.defocus_angle/2))
 	);
-	const defocus_disk_u: Vector3 = .scale(&u, defocus_radius);
-	const defocus_disk_v: Vector3 = .scale(&v, defocus_radius);
+	const defocus_disk_u: Vector3 = .scale(u, defocus_radius);
+	const defocus_disk_v: Vector3 = .scale(v, defocus_radius);
 
 	return .{
 		.center_position = config.look_from,
@@ -63,11 +63,11 @@ pub fn getDefocusDiskSample(self: *const Camera, random: std.Random) Vector3 { /
 	//Returns a random point in the camera defocus disk
 	const p = Vector3.randomOnUnitDisk(random);
 	return .add(
-		&.add(
-			&self.center_position,
-			&.scale(&self.defocus_disk_u, p.x())
+		.add(
+			self.center_position,
+			.scale(self.defocus_disk_u, p.x())
 		),
-		&.scale(&self.defocus_disk_v, p.y())
+		.scale(self.defocus_disk_v, p.y())
 	);
 }
 
