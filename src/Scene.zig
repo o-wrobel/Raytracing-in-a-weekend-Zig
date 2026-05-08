@@ -33,7 +33,31 @@ pub fn loadFromFile(filename: []const u8, io: std.Io, allocator: std.mem.Allocat
 	const sentinel_string = try allocator.dupeSentinel(u8, content, 0);
 	defer allocator.free(sentinel_string);
 
-	const zon = try std.zon.parse.fromSliceAlloc(Zon, allocator, sentinel_string, &diag, .{});
+	const zon = std.zon.parse.fromSliceAlloc(Zon, allocator, sentinel_string, &diag, .{}) catch |err| switch (err) {
+		error.ParseZon => {
+			std.log.err("failed to parse '{s}':", .{filename});
+			var errors = diag.iterateErrors();
+			while (errors.next()) |parse_err| {
+				const loc = parse_err.getLocation(&diag);
+				std.log.err("  {d}:{d}: error: {f}", .{
+					loc.line + 1,
+					loc.column + 1,
+					parse_err.fmtMessage(&diag),
+				});
+				var notes = parse_err.iterateNotes(&diag);
+				while (notes.next()) |note| {
+					const note_loc = note.getLocation(&diag);
+					std.log.err("  {d}:{d}: note: {f}", .{
+						note_loc.line + 1,
+						note_loc.column + 1,
+						note.fmtMessage(&diag),
+					});
+				}
+			}
+			return error.ParseZon;
+		},
+		else => |e| return e,
+	};
 	std.log.info("Parsed Zon!", .{});
 
 	const scene = Scene{
