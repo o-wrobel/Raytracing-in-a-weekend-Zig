@@ -51,7 +51,7 @@ pub fn main(init: std.process.Init) !void {
 
 	const args = try parseArgs(init.minimal.args, allocator);
 	const output_filename = args.output_filename;
-	const scene_filename = args.world_filename orelse "example_scene.json";
+	const scene_filename = args.world_filename orelse "example_scene.zon";
 
 	const config = args.render_config;
 

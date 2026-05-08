@@ -238,7 +238,7 @@ test "BMP test" {
 	const test_allocator = std.testing.allocator;
 	const io = std.testing.io;
 
-	var scene: Scene = try .loadFromFile("example_scene.json", io, test_allocator);
+	var scene: Scene = try .loadFromFile("example_scene.zon", io, test_allocator);
 	defer scene.deinit(test_allocator);
 
 	try renderToFile(
@@ -257,7 +257,7 @@ test "PPM test" {
 	const test_allocator = std.testing.allocator;
 	const io = std.testing.io;
 
-	var scene: Scene = try .loadFromFile("example_scene.json", io, test_allocator);
+	var scene: Scene = try .loadFromFile("example_scene.zon", io, test_allocator);
 	defer scene.deinit(test_allocator);
 
 	try renderToFile(

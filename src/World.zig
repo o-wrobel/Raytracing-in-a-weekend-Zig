@@ -13,36 +13,6 @@ pub const Body = Sphere;
 materials: []Material,
 bodies: std.ArrayList(Sphere),
 
-pub fn init(materials: []Material.Json, bodies: []Sphere.Json, allocator: std.mem.Allocator) !World {
-	var materials_list = try allocator.alloc(Material, materials.len);
-	errdefer allocator.free(materials_list);
-
-	var material_map = std.StringHashMap(*const Material).init(allocator);
-	defer material_map.deinit();
-
-	for (materials, 0..) |m, i| {
-		materials_list[i] = try mt.buildMaterial(m);
-		try material_map.put(m.name.?, &materials_list[i]);
-	}
-
-	var bodies_list: std.ArrayList(Sphere) = .empty;
-	for (bodies) |body| {
-		const m = (
-			material_map.get(body.material)
-			orelse return error.UnknownMaterial
-		);
-		try bodies_list.append(
-			allocator,
-			.init(body.center, body.radius, m)
-		);
-	}
-
-	return .{
-		.materials = materials_list,
-		.bodies = bodies_list
-	};
-}
-
 pub fn deinit(self: *World, allocator: std.mem.Allocator) void {
 	allocator.free(self.materials);
 	self.bodies.deinit(allocator);
@@ -103,18 +73,11 @@ pub const Sphere = struct {
 		return null;
 	}
 
-	pub const Json = struct {
-		center: Vector3,
+	pub const Zon = struct {
+		center: struct {f32, f32, f32},
 		radius: f32,
 		material: []const u8,
 	};
-
-	pub fn buildFromJson(sphere_json: Sphere.Json, material_map: *const std.StringHashMap(*const Material)) !Sphere {
-		const mat = material_map.get(sphere_json.material)
-			orelse return error.UnknownMaterial;
-
-		return .init(sphere_json.center, sphere_json.radius, mat);
-	}
 };
 
 const HitRecord = struct {
@@ -207,3 +170,36 @@ pub fn scatterOnMaterial(material: *const Material, ray_in: Ray, record: HitReco
 	}
 	return .{scattered_ray, color_attenuation};
 }
+
+pub fn getFromZon(zon: Zon, allocator: std.mem.Allocator) !World {
+	var materials_list = try allocator.alloc(Material, zon.materials.len);
+	errdefer allocator.free(materials_list);
+
+	var material_map = std.StringHashMap(*const Material).init(allocator);
+	defer material_map.deinit();
+
+	for (zon.materials, 0..) |m, i| {
+		materials_list[i] = Material.fromZon(m.material);
+		try material_map.put(m.name, &materials_list[i]);
+	}
+
+	var bodies_list: std.ArrayList(Sphere) = .empty;
+	errdefer bodies_list.deinit(allocator);
+
+	for (zon.bodies) |body_zon| {
+		const m = material_map.get(body_zon.material)
+			orelse return error.UnknownMaterial;
+		const center = Vector3.init(body_zon.center[0], body_zon.center[1], body_zon.center[2]);
+		try bodies_list.append(allocator, Sphere.init(center, body_zon.radius, m));
+	}
+
+	return .{
+		.materials = materials_list,
+		.bodies = bodies_list,
+	};
+}
+
+pub const Zon = struct {
+	bodies: []Body.Zon = &.{},
+	materials: []Material.ZonEntry = &.{},
+};

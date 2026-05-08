@@ -71,21 +71,20 @@ pub fn getDefocusDiskSample(self: *const Camera, random: std.Random) Vector3 { /
 	);
 }
 
-pub fn getFromJson(json_config: Json) !Camera {
-	// TODO: handle errors
+pub fn getFromZon(zon_config: Zon) Camera {
 	const config: Camera.Config = .{
-		.look_from = json_config.center_point,
-		.defocus_angle = json_config.defocus_angle,
-		.focus_distance = json_config.focus_distance.?, //TODO: Remove the ?
-		.look_at = json_config.focus_point,
-		.vertical_fov = json_config.vertical_fov
+		.look_from = .init(zon_config.center_point[0], zon_config.center_point[1], zon_config.center_point[2]),
+		.defocus_angle = zon_config.defocus_angle,
+		.focus_distance = zon_config.focus_distance.?,
+		.look_at = .init(zon_config.focus_point[0], zon_config.focus_point[1], zon_config.focus_point[2]),
+		.vertical_fov = zon_config.vertical_fov,
 	};
 	return .init(config);
 }
 
-pub const Json = struct {
-	center_point: Vector3 = .init(0, 0, 0),
-	focus_point: Vector3 = .init(1, 1, 1),
+pub const Zon = struct {
+	center_point: struct {f32, f32, f32} = .{0, 0, 0},
+	focus_point: struct {f32, f32, f32} = .{1, 1, 1},
 	focus_distance: ?f32 = null,
 	vertical_fov: f32 = 90,
 	defocus_angle: f32 = 1

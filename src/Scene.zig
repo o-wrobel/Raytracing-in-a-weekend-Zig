@@ -5,16 +5,11 @@ pub const World = @import("World.zig");
 pub const Camera = @import("Camera.zig");
 
 const Vector3 = @import("simplevectors").Vector3;
-const Ray = @import("Ray.zig");
-const Color = Vector3;
-
-const Sphere = World.Sphere;
-const Material = World.Material;
 
 camera: Camera,
 world: World,
-background_color1: Color = .init(1, 1, 1),
-background_color2: Color = .init(0.3, 0.5, 1),
+background_color1: Vector3 = .init(1, 1, 1),
+background_color2: Vector3 = .init(0.3, 0.5, 1),
 
 pub fn init(world: World, camera: Camera) Scene {
 	return .{
@@ -32,30 +27,36 @@ pub fn loadFromFile(filename: []const u8, io: std.Io, allocator: std.mem.Allocat
 	defer allocator.free(content);
 	std.log.info("Loading scene - {s}...", .{filename});
 
-	const parsed = try std.json.parseFromSlice(
-		SceneJson,
-		allocator,
-		content,
-		.{}
-	);
-	defer parsed.deinit();
+	var diag = std.zon.parse.Diagnostics{};
+	defer diag.deinit(allocator);
 
-	const world = try World.init(
-		parsed.value.materials,
-		parsed.value.bodies,
-		allocator);
-	const camera = try Camera.getFromJson(parsed.value.camera);
+	const sentinel_string = try allocator.dupeSentinel(u8, content, 0);
+	defer allocator.free(sentinel_string);
 
-	std.log.info("Scene {s} loaded successfully!", .{filename});
-	return .{
-		.camera = camera,
-		.world = world
+	const zon = try std.zon.parse.fromSliceAlloc(Zon, allocator, sentinel_string, &diag, .{});
+	std.log.info("Parsed Zon!", .{});
+
+	const scene = Scene{
+		.camera = Camera.getFromZon(zon.camera),
+		.world = try World.getFromZon(zon.world, allocator),
 	};
+
+	for (zon.world.materials) |m| {
+		allocator.free(m.name);
+	}
+	for (zon.world.bodies) |b| {
+		allocator.free(b.material);
+	}
+	allocator.free(zon.world.materials);
+	allocator.free(zon.world.bodies);
+
+	std.log.info("Scene loaded successfully!", .{});
+	return scene;
 }
 
-
-const SceneJson = struct {
-	camera: Camera.Json,
-	materials: []Material.Json,
-	bodies: []Sphere.Json
+const Zon = struct {
+	background1: struct {f32, f32, f32} = .{1, 1, 1},
+	background2: struct {f32, f32, f32} = .{0.3, 0.5, 1},
+	camera: Camera.Zon,
+	world: World.Zon,
 };
